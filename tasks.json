@@ -22,6 +22,7 @@
         { "id": "m-blinds", "title": "Blinds opened for natural light", "hint": "In every cabin on the sun-facing side" },
         { "id": "m-planters", "title": "All planters checked", "hint": "Water if dry, wipe the dust off leaves and pots, remove dry leaves. They should look green and fresh", "photo": true },
         { "id": "m-pantry", "title": "Pantry cleaned (1 of 3)", "hint": "Tea glasses and cups washed, counter wiped, tea and coffee supplies checked" },
+        { "id": "m-coffee-beans", "title": "Coffee beans stock updated", "hint": "Monday and Thursday: refill the coffee machine and check stock. If beans will not last 4 days, tell the owner to reorder", "onlyOn": { "weekdays": ["mon", "thu"] } },
         { "id": "m-washroom", "title": "Washrooms cleaned (1 of 3)", "hint": "Floor and basin cleaned, tissue paper and napkins refilled" }
       ]
     },
