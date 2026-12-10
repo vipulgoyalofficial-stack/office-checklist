@@ -90,10 +90,20 @@ async function log(r, date, entry) {
   await r.rpush(key(date, 'log'), JSON.stringify(entry));
 }
 
+// Redis HGETALL answers as an object or, with automatic parsing off (as here),
+// as a flat list: [field1, value1, field2, value2, ...]. Handle both, so the
+// task ids come out as keys and not the list positions.
 function parseHash(h) {
   const out = {};
   if (!h) return out;
-  for (const [k, v] of Object.entries(h)) {
+  let pairs;
+  if (Array.isArray(h)) {
+    pairs = [];
+    for (let i = 0; i + 1 < h.length; i += 2) pairs.push([String(h[i]), h[i + 1]]);
+  } else {
+    pairs = Object.entries(h);
+  }
+  for (const [k, v] of pairs) {
     try { out[k] = typeof v === 'string' ? JSON.parse(v) : v; } catch { /* skip bad entry */ }
   }
   return out;
