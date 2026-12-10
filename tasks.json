@@ -80,6 +80,15 @@
       ]
     },
     {
+      "id": "lunch",
+      "title": "Lunch break",
+      "from": "13:00",
+      "due": "13:30",
+      "tasks": [
+        { "id": "lunch-back", "title": "Back from lunch", "hint": "Lunch time is 1:00 to 1:30 pm. Tick this when you are back at work." }
+      ]
+    },
+    {
       "id": "afternoon",
       "title": "Afternoon",
       "due": "14:00",
