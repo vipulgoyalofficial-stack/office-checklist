@@ -6,7 +6,7 @@ Open the link on any phone: no sign-in, no app.
 - Staff ticks tasks; every tick/untick is saved on the server with India time.
 - Photo tasks have a camera button; photos are shrunk to 1280px JPEG on the phone, then uploaded.
 - The owner opens the same link to see live status. The page refreshes every 60 seconds and whenever the tab is reopened.
-- Each day starts fresh automatically at **7 pm India time** (`"resetAt": "19:00"` in `tasks.json`; change it there). After 7 pm the page shows the next day's blank list; that day's ticks stay in **History**.
+- Each day starts fresh automatically at **11 pm India time** (`"resetAt": "23:00"` in `tasks.json`; change it there). After 11 pm the page shows the next day's blank list; that day's ticks stay in **History**.
 
 ## Changing the tasks
 
