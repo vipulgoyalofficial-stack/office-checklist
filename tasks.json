@@ -14,13 +14,14 @@
       "title": "Morning cleaning",
       "due": "10:00",
       "tasks": [
-        { "id": "m-cabins", "title": "All cabins cleaned", "hint": "Floor sweeping, mopping and dusting in every cabin" },
+        { "id": "m-cabins", "title": "All cabins cleaned", "hint": "Floor sweeping, mopping and dusting in every cabin", "photo": true },
         { "id": "m-tables", "title": "All tables cleaned", "hint": "Every table in all cabins and all common areas" },
-        { "id": "m-glasses", "title": "Used glasses removed", "hint": "Collect from all cabins and wash them" },
+        { "id": "m-glasses", "title": "Used tea glasses and glasses removed", "hint": "Collect all tea glasses and water glasses from every cabin and wash them" },
         { "id": "m-owner-water", "title": "Water bottle and washed glass in owner's cabin", "hint": "Fresh water bottle with a clean glass" },
         { "id": "m-dustbins", "title": "Dustbins cleaned and polythene changed", "hint": "All dustbins, a new polythene in each" },
         { "id": "m-blinds", "title": "Blinds opened for natural light", "hint": "In every cabin on the sun-facing side" },
-        { "id": "m-planters", "title": "All planters checked", "hint": "Water if dry, wipe the dust off leaves and pots, remove dry leaves. They should look green and fresh" },
+        { "id": "m-planters", "title": "All planters checked", "hint": "Water if dry, wipe the dust off leaves and pots, remove dry leaves. They should look green and fresh", "photo": true },
+        { "id": "m-pantry", "title": "Pantry cleaned (1 of 3)", "hint": "Tea glasses and cups washed, counter wiped, tea and coffee supplies checked" },
         { "id": "m-washroom", "title": "Washrooms cleaned (1 of 3)", "hint": "Floor and basin cleaned, tissue paper and napkins refilled" }
       ]
     },
@@ -39,8 +40,32 @@
       "from": "11:00",
       "due": "11:30",
       "tasks": [
-        { "id": "lm-outside", "title": "Outside area cleaned (1 of 2)", "hint": "Pick up cigarette butts and litter, sweep the entrance and outside area" },
+        { "id": "lm-outside", "title": "Outside area cleaned (1 of 2)", "hint": "Pick up cigarette butts and litter, sweep the entrance and outside area", "photo": true },
+        { "id": "lm-stairs", "title": "Stairs swept (1 of 2)", "hint": "All stairs from the entrance up" },
         { "id": "lm-perfume", "title": "Perfume sprayed everywhere", "hint": "At 11:15 am: all cabins, reception, common areas and washrooms" }
+      ]
+    },
+    {
+      "id": "monday",
+      "title": "Monday checks",
+      "due": "13:00",
+      "onlyOn": { "weekdays": ["mon"] },
+      "tasks": [
+        { "id": "mon-washroom-stock", "title": "Washroom stock checked", "hint": "Tissue rolls, napkins, garbage bags, hand wash. Tell the owner what is running low" },
+        { "id": "mon-mosquito", "title": "Mosquito control person called", "hint": "Twice a month (1st and 3rd Monday): call and fix a visit for spraying / fogging", "onlyOn": { "weeksOfMonth": [1, 3] } },
+        { "id": "mon-printer-paper", "title": "Printer paper checked", "hint": "Once a month (first Monday): refill the printer, tell the owner if paper is running low", "onlyOn": { "weeksOfMonth": [1] } }
+      ]
+    },
+    {
+      "id": "saturday",
+      "title": "Saturday deep cleaning",
+      "due": "13:00",
+      "onlyOn": { "weekdays": ["sat"] },
+      "tasks": [
+        { "id": "sat-fans", "title": "All fans cleaned", "hint": "Wipe the blades in every cabin and common area", "photo": true },
+        { "id": "sat-glass", "title": "Windows and glass doors cleaned", "hint": "Inside and outside where reachable, no streaks", "photo": true },
+        { "id": "sat-ro", "title": "RO cleaned from inside", "hint": "Once a month (first Saturday): clean the RO tank and inside parts", "photo": true, "onlyOn": { "weeksOfMonth": [1] } },
+        { "id": "sat-ac", "title": "AC filters cleaned", "hint": "Open each AC, wash the filter, dry it and put it back", "photo": true }
       ]
     },
     {
@@ -49,7 +74,7 @@
       "due": "13:00",
       "onlyOn": { "weekdays": ["sat"], "weeksOfMonth": [2] },
       "tasks": [
-        { "id": "solar-clean", "title": "Solar panels cleaned upstairs", "hint": "Every second Saturday: clean all solar panels on the roof" }
+        { "id": "solar-clean", "title": "Solar panels cleaned upstairs", "hint": "Every second Saturday: clean all solar panels on the roof", "photo": true }
       ]
     },
     {
@@ -57,6 +82,7 @@
       "title": "Afternoon",
       "due": "14:00",
       "tasks": [
+        { "id": "a-pantry", "title": "Pantry cleaned (2 of 3)", "hint": "Tea glasses and cups washed, counter wiped" },
         { "id": "a-washroom", "title": "Washrooms cleaned (2 of 3)", "hint": "Floor and basin cleaned, tissue paper and napkins refilled" }
       ]
     },
@@ -73,7 +99,9 @@
       "title": "Evening",
       "due": "17:00",
       "tasks": [
-        { "id": "e-outside", "title": "Outside area cleaned (2 of 2)", "hint": "Pick up cigarette butts and litter, sweep the entrance and outside area" },
+        { "id": "e-outside", "title": "Outside area cleaned (2 of 2)", "hint": "Pick up cigarette butts and litter, sweep the entrance and outside area", "photo": true },
+        { "id": "e-stairs", "title": "Stairs swept (2 of 2)", "hint": "All stairs from the entrance up" },
+        { "id": "e-pantry", "title": "Pantry cleaned (3 of 3)", "hint": "Tea glasses and cups washed, counter wiped, sink cleaned" },
         { "id": "e-washroom", "title": "Washrooms cleaned (3 of 3)", "hint": "Floor and basin cleaned, tissue paper and napkins refilled" }
       ]
     },

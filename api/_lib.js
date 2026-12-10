@@ -49,9 +49,14 @@ function activeOn(rule, date) {
   return true;
 }
 
-// The task list for one date, without sections that don't apply that day.
+// The task list for one date, without sections or tasks that don't apply that day.
+// "onlyOn" works on a whole section or on a single task.
 function tasksForDate(date, base = TASKS) {
-  return { ...base, sections: base.sections.filter((s) => activeOn(s.onlyOn, date)) };
+  const sections = base.sections
+    .filter((s) => activeOn(s.onlyOn, date))
+    .map((s) => ({ ...s, tasks: s.tasks.filter((t) => activeOn(t.onlyOn, date)) }))
+    .filter((s) => s.tasks.length);
+  return { ...base, sections };
 }
 
 function findTask(tasks, taskId) {
