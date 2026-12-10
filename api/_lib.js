@@ -20,9 +20,22 @@ function getRedis() {
   return redis;
 }
 
-// Today's date in India, as YYYY-MM-DD.
-function todayIST(d = new Date()) {
+// The checklist day starts fresh at "resetAt" in tasks.json (India time,
+// default 7 pm). From that time on, ticks belong to the next day's list,
+// so the page goes blank at 7 pm and is ready for the next morning.
+const RESET = /^\d{1,2}:\d{2}$/.test(TASKS.resetAt || '') ? TASKS.resetAt : '19:00';
+const [RESET_H, RESET_M] = RESET.split(':').map(Number);
+
+function calendarDateIST(d = new Date()) {
   return new Intl.DateTimeFormat('en-CA', { timeZone: TZ, year: 'numeric', month: '2-digit', day: '2-digit' }).format(d);
+}
+
+// The checklist day (YYYY-MM-DD) that is open right now.
+function todayIST(d = new Date()) {
+  const p = new Intl.DateTimeFormat('en-GB', { timeZone: TZ, hour: '2-digit', minute: '2-digit', hour12: false }).formatToParts(d);
+  const mins = (+p.find((x) => x.type === 'hour').value % 24) * 60 + +p.find((x) => x.type === 'minute').value;
+  const afterReset = mins >= RESET_H * 60 + RESET_M;
+  return calendarDateIST(afterReset ? new Date(d.getTime() + 24 * 3600 * 1000) : d);
 }
 
 function timeIST(ms) {
@@ -104,4 +117,4 @@ function handle(fn) {
   };
 }
 
-module.exports = { TASKS, tasksForDate, TZ, getRedis, todayIST, timeIST, isDate, key, DAYS_KEY, findTask, ensureDay, log, parseHash, send, handle };
+module.exports = { TASKS, tasksForDate, TZ, RESET, getRedis, todayIST, calendarDateIST, timeIST, isDate, key, DAYS_KEY, findTask, ensureDay, log, parseHash, send, handle };

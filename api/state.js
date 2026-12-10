@@ -1,5 +1,5 @@
 // GET /api/state?date=YYYY-MM-DD  -> everything needed to draw one day.
-const { tasksForDate, getRedis, todayIST, isDate, key, parseHash, send, handle } = require('./_lib');
+const { tasksForDate, RESET, getRedis, todayIST, calendarDateIST, isDate, key, parseHash, send, handle } = require('./_lib');
 
 module.exports = handle(async (req, res) => {
   const today = todayIST();
@@ -23,6 +23,8 @@ module.exports = handle(async (req, res) => {
   send(res, 200, {
     date,
     today,
+    calendarToday: calendarDateIST(),
+    resetAt: RESET,
     serverTime: Date.now(),
     tasks,
     status: parseHash(status),

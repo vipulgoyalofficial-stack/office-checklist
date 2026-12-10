@@ -129,6 +129,8 @@ let histDate = null;
 let state = null;
 let busy = new Set();        // task ids with a request in flight
 let loading = false;
+let again = false;           // another load was asked for while one was running
+let gen = 0;                 // goes up on every tick, so an older load can't wipe a newer tick
 
 const fmtTime = (ms) => new Intl.DateTimeFormat('en-IN', { timeZone: TZ, hour: 'numeric', minute: '2-digit', hour12: true }).format(new Date(ms)).toLowerCase();
 const fmtDate = (ymd) => new Intl.DateTimeFormat('en-IN', { timeZone: 'UTC', weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' }).format(new Date(ymd + 'T00:00:00Z'));
@@ -147,12 +149,18 @@ async function api(path, opts) {
 }
 
 async function load() {
-  if (loading) return;
-  loading = true;
+  // If a load is already running, run one more right after it instead of skipping.
+  if (loading) { again = true; return; }
+  loading = true; again = false;
+  const g = gen;
   $('updated').textContent = 'Updating…';
   try {
     const q = mode === 'history' && histDate ? '?date=' + histDate : '';
-    state = await api('/api/state' + q);
+    const fresh = await api('/api/state' + q);
+    // A tick happened while this was loading: this answer may be older than
+    // that tick, so don't draw it (a fresh load follows).
+    if (g !== gen || busy.size) { again = true; return; }
+    state = fresh;
     $('banner').hidden = true;
     if (mode === 'history' && !histDate) histDate = state.date;
     render();
@@ -161,7 +169,10 @@ async function load() {
     $('banner').textContent = e.message;
     $('banner').hidden = false;
     $('updated').textContent = 'Not updated';
-  } finally { loading = false; }
+  } finally {
+    loading = false;
+    if (again && !busy.size) load();
+  }
 }
 
 function render() {
@@ -170,9 +181,11 @@ function render() {
   const editable = mode === 'today' && isToday;
   $('office').textContent = s.tasks.office || 'Office';
   $('heading').textContent = editable ? "Today's checklist" : 'History';
-  $('dateLabel').textContent = fmtDate(s.date);
+  // After the evening reset the open list is tomorrow's: nothing on it is late yet.
+  const early = !!(s.calendarToday && s.date > s.calendarToday);
+  $('dateLabel').textContent = fmtDate(s.date) + (editable && early ? ' · new list (today is saved in History)' : '');
 
-  const nowMin = nowMinutesIST();
+  const nowMin = early ? -1 : nowMinutesIST();
   let total = 0, done = 0;
   const html = s.tasks.sections.map(sec => {
     let sd = 0;
@@ -228,16 +241,20 @@ $('list').addEventListener('click', async (e) => {
   if (busy.has(id)) return;
   const was = !!(state.status[id] && state.status[id].done);
   if (was && !confirm('Untick this task? (Only if it was ticked by mistake.)')) return;
-  busy.add(id);
+  busy.add(id); gen++;
   // show the change straight away, undo it if the server says no
   if (was) delete state.status[id]; else state.status[id] = { done: true, at: Date.now() };
   render();
   try {
     const r = await api('/api/tick', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ taskId: id, done: !was }) });
+    if (!was) state.status[id] = { done: true, at: r.at };
     toast(was ? 'Unticked' : 'Saved ✓ ' + fmtTime(r.at));
   } catch (err) {
-    toast(err.message);
-  } finally { busy.delete(id); load(); }
+    // not saved: put the button back the way it was
+    if (was) state.status[id] = { done: true, at: Date.now() }; else delete state.status[id];
+    render();
+    toast('Not saved, please tap again. ' + err.message);
+  } finally { busy.delete(id); gen++; load(); }
 });
 
 // ---- photos ----
@@ -262,14 +279,14 @@ $('list').addEventListener('change', async (e) => {
   const input = e.target.closest('[data-photo]');
   if (!input || !input.files || !input.files[0]) return;
   const id = input.dataset.photo, file = input.files[0];
-  busy.add('p:' + id); render();
+  busy.add('p:' + id); gen++; render();
   try {
     const blob = await shrink(file);
     await api('/api/photo?taskId=' + encodeURIComponent(id), { method: 'POST', headers: { 'Content-Type': 'application/octet-stream' }, body: blob });
     toast('Photo saved ✓');
   } catch (err) {
     toast('Photo not saved: ' + err.message);
-  } finally { busy.delete('p:' + id); load(); }
+  } finally { busy.delete('p:' + id); gen++; load(); }
 });
 
 // ---- viewer ----
