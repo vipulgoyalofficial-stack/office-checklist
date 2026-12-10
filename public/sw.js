@@ -2,8 +2,8 @@
 // The page always loads fresh from the internet; a saved copy is used only
 // when there is no connection, so it still opens. Ticks and photos (/api/)
 // are never saved here: they always go to the server.
-const CACHE = 'checklist-v1';
-const SHELL = ['/', '/manifest.webmanifest', '/icons/icon-192.png', '/icons/icon-512.png'];
+const CACHE = 'checklist-v2';
+const SHELL = ['/', '/manifest.webmanifest', '/icons/icon-192.png', '/icons/icon-512.png', '/icons/icon-maskable-512.png', '/icons/logo-white-96.png'];
 
 self.addEventListener('install', (e) => {
   e.waitUntil(caches.open(CACHE).then((c) => c.addAll(SHELL)).then(() => self.skipWaiting()));

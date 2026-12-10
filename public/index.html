@@ -26,6 +26,8 @@
   header { background: var(--brand); color: #fff; padding: calc(14px + env(safe-area-inset-top)) 0 14px; position: sticky; top: 0; z-index: 5; }
   header .wrap { padding-bottom: 0; }
   .top { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
+  .brand { display: flex; align-items: center; gap: 10px; }
+  .blogo { width: 36px; height: 36px; flex: none; }
   .office { font-size: 13px; opacity: .8; letter-spacing: .02em; }
   h1 { font-size: 20px; margin: 2px 0 0; font-weight: 650; }
   .refresh { background: rgba(255,255,255,.14); color: #fff; border: 0; border-radius: 999px; padding: 8px 12px; font-size: 14px; }
@@ -96,9 +98,12 @@
 <header>
   <div class="wrap">
     <div class="top">
-      <div>
+      <div class="brand">
+        <img class="blogo" src="/icons/logo-white-96.png" alt="WorkBae" width="36" height="36">
+        <div>
         <div class="office" id="office">WorkBae Coworking, Jaipur</div>
         <h1 id="heading">Today's checklist</h1>
+        </div>
       </div>
       <button class="refresh" id="refreshBtn" aria-label="Refresh">↻ Refresh</button>
     </div>
