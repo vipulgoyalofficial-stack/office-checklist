@@ -200,11 +200,11 @@ function render() {
     }).join('');
     const n = sec.tasks.length;
     const [h, m] = (sec.due || '23:59').split(':').map(Number);
-    const late = sd < n && (!isToday || nowMin > h * 60 + m);
+    const late = sec.due && sd < n && (!isToday || nowMin > h * 60 + m);
     const pill = sd === n ? `<span class="pill ok">All done</span>`
       : late ? `<span class="pill late">${sd}/${n} · ${isToday ? 'Late' : 'Missed'}</span>`
       : `<span class="pill">${sd}/${n}</span>`;
-    return `<section class="group"><div class="ghead"><h2>${esc(sec.title)} ${sec.due ? `<span class="due">· by ${dueLabel(sec.due)}</span>` : ''}</h2>${pill}</div>${rows}</section>`;
+    return `<section class="group"><div class="ghead"><h2>${esc(sec.title)} ${sec.from && sec.due ? `<span class="due">· ${dueLabel(sec.from)} to ${dueLabel(sec.due)}</span>` : sec.due ? `<span class="due">· by ${dueLabel(sec.due)}</span>` : ''}</h2>${pill}</div>${rows}</section>`;
   }).join('');
   $('list').innerHTML = html || '<div class="empty">No tasks.</div>';
   $('count').textContent = `${done} of ${total} done`;

@@ -2,43 +2,87 @@
   "office": "WorkBae Coworking, Jaipur",
   "sections": [
     {
-      "id": "morning",
-      "title": "Morning opening",
-      "due": "09:30",
+      "id": "arrival",
+      "title": "Arrival",
+      "due": "08:00",
       "tasks": [
-        { "id": "morning-wifi", "title": "Internet and Wi-Fi switched on", "hint": "Router lights green, test on your phone" },
-        { "id": "morning-blinds", "title": "All blinds up", "hint": "Every cabin and the open area" },
-        { "id": "morning-cleaning", "title": "Cleaning photos shared", "hint": "Desks, floor and pantry after cleaning", "photo": true }
+        { "id": "arrived", "title": "Reached office", "hint": "Tick this first, as soon as you enter (7:30 to 8 am)" }
       ]
     },
     {
-      "id": "round1",
-      "title": "Round 1",
+      "id": "morning",
+      "title": "Morning cleaning",
+      "due": "10:00",
+      "tasks": [
+        { "id": "m-cabins", "title": "All cabins cleaned", "hint": "Floor sweeping, mopping and dusting in every cabin" },
+        { "id": "m-tables", "title": "All tables cleaned", "hint": "Every table in all cabins and all common areas" },
+        { "id": "m-glasses", "title": "Used glasses removed", "hint": "Collect from all cabins and wash them" },
+        { "id": "m-owner-water", "title": "Water bottle and washed glass in owner's cabin", "hint": "Fresh water bottle with a clean glass" },
+        { "id": "m-dustbins", "title": "Dustbins cleaned and polythene changed", "hint": "All dustbins, a new polythene in each" },
+        { "id": "m-blinds", "title": "Blinds opened for natural light", "hint": "In every cabin on the sun-facing side" },
+        { "id": "m-planters", "title": "All planters checked", "hint": "Water if dry, wipe the dust off leaves and pots, remove dry leaves. They should look green and fresh" },
+        { "id": "m-washroom", "title": "Washrooms cleaned (1 of 3)", "hint": "Floor and basin cleaned, tissue paper and napkins refilled" }
+      ]
+    },
+    {
+      "id": "parking",
+      "title": "Parking duty",
+      "from": "10:00",
       "due": "11:00",
       "tasks": [
-        { "id": "r1-washroom", "title": "Washrooms cleaned", "hint": "Floor, basin, tissue and soap", "photo": true },
-        { "id": "r1-perfume", "title": "Perfume sprayed (1 of 3)", "hint": "Reception, open area and washrooms" },
-        { "id": "r1-dustbin", "title": "Dustbin polythene changed", "hint": "All dustbins, new polythene in each" }
+        { "id": "parking", "title": "Members' parking checked", "hint": "Downstairs from 10 to 11 am: guide members and keep the parking in order" }
       ]
     },
     {
-      "id": "round2",
-      "title": "Round 2",
+      "id": "late-morning",
+      "title": "After parking",
+      "from": "11:00",
+      "due": "11:30",
+      "tasks": [
+        { "id": "lm-outside", "title": "Outside area cleaned (1 of 2)", "hint": "Pick up cigarette butts and litter, sweep the entrance and outside area" },
+        { "id": "lm-perfume", "title": "Perfume sprayed everywhere", "hint": "At 11:15 am: all cabins, reception, common areas and washrooms" }
+      ]
+    },
+    {
+      "id": "solar",
+      "title": "Solar cleaning day",
+      "due": "13:00",
+      "onlyOn": { "weekdays": ["sat"], "weeksOfMonth": [2] },
+      "tasks": [
+        { "id": "solar-clean", "title": "Solar panels cleaned upstairs", "hint": "Every second Saturday: clean all solar panels on the roof" }
+      ]
+    },
+    {
+      "id": "afternoon",
+      "title": "Afternoon",
       "due": "14:00",
       "tasks": [
-        { "id": "r2-washroom", "title": "Washrooms cleaned", "hint": "Floor, basin, tissue and soap", "photo": true },
-        { "id": "r2-perfume", "title": "Perfume sprayed (2 of 3)", "hint": "Reception, open area and washrooms" },
-        { "id": "r2-dustbin", "title": "Dustbin polythene changed", "hint": "All dustbins, new polythene in each" }
+        { "id": "a-washroom", "title": "Washrooms cleaned (2 of 3)", "hint": "Floor and basin cleaned, tissue paper and napkins refilled" }
       ]
     },
     {
-      "id": "round3",
-      "title": "Round 3",
+      "id": "tea",
+      "title": "Tea time",
+      "due": "15:00",
+      "tasks": [
+        { "id": "tea", "title": "Tea served to all members", "hint": "Make sure every member present has been served" }
+      ]
+    },
+    {
+      "id": "evening",
+      "title": "Evening",
       "due": "17:00",
       "tasks": [
-        { "id": "r3-washroom", "title": "Washrooms cleaned", "hint": "Floor, basin, tissue and soap", "photo": true },
-        { "id": "r3-perfume", "title": "Perfume sprayed (3 of 3)", "hint": "Reception, open area and washrooms" },
-        { "id": "r3-dustbin", "title": "Dustbin polythene changed", "hint": "All dustbins, new polythene in each" }
+        { "id": "e-outside", "title": "Outside area cleaned (2 of 2)", "hint": "Pick up cigarette butts and litter, sweep the entrance and outside area" },
+        { "id": "e-washroom", "title": "Washrooms cleaned (3 of 3)", "hint": "Floor and basin cleaned, tissue paper and napkins refilled" }
+      ]
+    },
+    {
+      "id": "leaving",
+      "title": "Before leaving",
+      "tasks": [
+        { "id": "l-switch-off", "title": "Extra lights and appliances switched off", "hint": "Lights, fans and ACs in empty cabins and common areas" },
+        { "id": "left", "title": "All done, leaving office", "hint": "Tick this last, when you leave. The time is saved" }
       ]
     }
   ]

@@ -1,13 +1,13 @@
 // POST /api/tick  { taskId, done: true|false }
 // Ticks always go to *today* (India time). Every tick/untick is logged.
-const { getRedis, todayIST, key, findTask, ensureDay, log, send, handle, TASKS } = require('./_lib');
+const { getRedis, todayIST, key, findTask, ensureDay, log, send, handle, tasksForDate } = require('./_lib');
 
 module.exports = handle(async (req, res) => {
   if (req.method !== 'POST') return send(res, 405, { error: 'Use POST' });
   const body = typeof req.body === 'string' ? JSON.parse(req.body || '{}') : (req.body || {});
   const { taskId } = body;
   const done = !!body.done;
-  const found = findTask(TASKS, taskId);
+  const found = findTask(tasksForDate(todayIST()), taskId);
   if (!found) return send(res, 400, { error: 'Unknown task' });
 
   const r = getRedis();

@@ -36,6 +36,24 @@ function isDate(s) {
 const key = (date, part) => `${PREFIX}:${date}:${part}`;
 const DAYS_KEY = `${PREFIX}:days`;
 
+// Some sections only appear on certain days, e.g. the second Saturday:
+//   "onlyOn": { "weekdays": ["sat"], "weeksOfMonth": [2] }
+const WD = ['sun', 'mon', 'tue', 'wed', 'thu', 'fri', 'sat'];
+function activeOn(rule, date) {
+  if (!rule) return true;
+  const d = new Date(date + 'T00:00:00Z');
+  const wd = WD[d.getUTCDay()];
+  const weekOfMonth = Math.ceil(d.getUTCDate() / 7);
+  if (rule.weekdays && !rule.weekdays.map((x) => String(x).toLowerCase().slice(0, 3)).includes(wd)) return false;
+  if (rule.weeksOfMonth && !rule.weeksOfMonth.includes(weekOfMonth)) return false;
+  return true;
+}
+
+// The task list for one date, without sections that don't apply that day.
+function tasksForDate(date, base = TASKS) {
+  return { ...base, sections: base.sections.filter((s) => activeOn(s.onlyOn, date)) };
+}
+
 function findTask(tasks, taskId) {
   for (const s of tasks.sections) {
     for (const t of s.tasks) if (t.id === taskId) return { section: s, task: t };
@@ -46,7 +64,7 @@ function findTask(tasks, taskId) {
 // Save today's task list the first time anything happens today, so History
 // keeps showing the right task names even after tasks.json is edited later.
 async function ensureDay(r, date) {
-  await r.set(key(date, 'tasks'), JSON.stringify(TASKS), { nx: true });
+  await r.set(key(date, 'tasks'), JSON.stringify(tasksForDate(date)), { nx: true });
   await r.sadd(DAYS_KEY, date);
 }
 
@@ -81,4 +99,4 @@ function handle(fn) {
   };
 }
 
-module.exports = { TASKS, TZ, getRedis, todayIST, timeIST, isDate, key, DAYS_KEY, findTask, ensureDay, log, parseHash, send, handle };
+module.exports = { TASKS, tasksForDate, TZ, getRedis, todayIST, timeIST, isDate, key, DAYS_KEY, findTask, ensureDay, log, parseHash, send, handle };

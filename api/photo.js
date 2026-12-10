@@ -1,7 +1,7 @@
 // POST /api/photo?taskId=...   body: the JPEG bytes (already shrunk in the browser)
 // Saves the photo to Vercel Blob, attaches it to today's task, and ticks the task.
 const { put } = require('@vercel/blob');
-const { getRedis, todayIST, key, findTask, ensureDay, log, send, handle, TASKS } = require('./_lib');
+const { getRedis, todayIST, key, findTask, ensureDay, log, send, handle, tasksForDate } = require('./_lib');
 
 const MAX_BYTES = 4 * 1024 * 1024;
 
@@ -20,7 +20,7 @@ async function readBody(req) {
 module.exports = handle(async (req, res) => {
   if (req.method !== 'POST') return send(res, 405, { error: 'Use POST' });
   const taskId = (req.query || {}).taskId;
-  const found = findTask(TASKS, taskId);
+  const found = findTask(tasksForDate(todayIST()), taskId);
   if (!found || !found.task.photo) return send(res, 400, { error: 'This task does not take a photo' });
   if (!process.env.BLOB_READ_WRITE_TOKEN) {
     return send(res, 503, { error: 'Photo storage is not connected yet. In Vercel, add a Blob store to this project and redeploy.' });

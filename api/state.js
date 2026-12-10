@@ -1,5 +1,5 @@
 // GET /api/state?date=YYYY-MM-DD  -> everything needed to draw one day.
-const { TASKS, getRedis, todayIST, isDate, key, parseHash, send, handle } = require('./_lib');
+const { tasksForDate, getRedis, todayIST, isDate, key, parseHash, send, handle } = require('./_lib');
 
 module.exports = handle(async (req, res) => {
   const today = todayIST();
@@ -15,7 +15,7 @@ module.exports = handle(async (req, res) => {
     .lrange(key(date, 'log'), 0, -1)
     .exec();
 
-  let tasks = TASKS;
+  let tasks = tasksForDate(date);
   if (date !== today && snap) {
     try { tasks = JSON.parse(snap); } catch { /* fall back to current list */ }
   }
