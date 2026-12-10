@@ -1,0 +1,8 @@
+// GET /api/days -> list of dates that have any activity (newest first).
+const { getRedis, DAYS_KEY, send, handle } = require('./_lib');
+
+module.exports = handle(async (req, res) => {
+  const days = (await getRedis().smembers(DAYS_KEY)) || [];
+  days.sort().reverse();
+  send(res, 200, { days });
+});

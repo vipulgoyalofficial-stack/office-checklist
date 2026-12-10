@@ -1,0 +1,29 @@
+# WorkBae Office Checklist
+
+A one-page mobile checklist for the WorkBae Coworking (Jaipur) office staff.
+Open the link on any phone: no sign-in, no app.
+
+- Staff ticks tasks; every tick/untick is saved on the server with India time.
+- Photo tasks have a camera button; photos are shrunk to 1280px JPEG on the phone, then uploaded.
+- The owner opens the same link to see live status. The page refreshes every 60 seconds and whenever the tab is reopened.
+- Each day starts fresh automatically (by India date). **History** shows any past day.
+
+## Changing the tasks
+
+Edit **`tasks.json`** (on GitHub: open the file → pencil icon → Commit changes).
+Vercel redeploys by itself in about a minute.
+
+- `sections` are the groups (Morning opening, Round 1 …). `due` is the time in 24-hour format (`"14:00"` = 2 pm).
+- Each task has an `id` (must be unique, never reuse an old one for a different task), a `title`, a `hint`, and `"photo": true` if it needs a photo.
+- Past days in History keep the task list they had on that day.
+
+## How it is built
+
+- `public/index.html`: the whole page (plain HTML + JavaScript).
+- `api/*.js`: small Vercel functions: `state` (read a day), `tick`, `photo`, `days`.
+- Data: Upstash Redis (via Vercel Marketplace). Photos: Vercel Blob.
+
+Needs these environment variables (Vercel adds them when you connect the stores):
+`KV_REST_API_URL`, `KV_REST_API_TOKEN` (Upstash Redis) and `BLOB_READ_WRITE_TOKEN` (Vercel Blob).
+
+Note: anyone who has the link can tick tasks, so share it only with your staff.

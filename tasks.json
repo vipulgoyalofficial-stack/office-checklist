@@ -1,0 +1,45 @@
+{
+  "office": "WorkBae Coworking, Jaipur",
+  "sections": [
+    {
+      "id": "morning",
+      "title": "Morning opening",
+      "due": "09:30",
+      "tasks": [
+        { "id": "morning-wifi", "title": "Internet and Wi-Fi switched on", "hint": "Router lights green, test on your phone" },
+        { "id": "morning-blinds", "title": "All blinds up", "hint": "Every cabin and the open area" },
+        { "id": "morning-cleaning", "title": "Cleaning photos shared", "hint": "Desks, floor and pantry after cleaning", "photo": true }
+      ]
+    },
+    {
+      "id": "round1",
+      "title": "Round 1",
+      "due": "11:00",
+      "tasks": [
+        { "id": "r1-washroom", "title": "Washrooms cleaned", "hint": "Floor, basin, tissue and soap", "photo": true },
+        { "id": "r1-perfume", "title": "Perfume sprayed (1 of 3)", "hint": "Reception, open area and washrooms" },
+        { "id": "r1-dustbin", "title": "Dustbin polythene changed", "hint": "All dustbins, new polythene in each" }
+      ]
+    },
+    {
+      "id": "round2",
+      "title": "Round 2",
+      "due": "14:00",
+      "tasks": [
+        { "id": "r2-washroom", "title": "Washrooms cleaned", "hint": "Floor, basin, tissue and soap", "photo": true },
+        { "id": "r2-perfume", "title": "Perfume sprayed (2 of 3)", "hint": "Reception, open area and washrooms" },
+        { "id": "r2-dustbin", "title": "Dustbin polythene changed", "hint": "All dustbins, new polythene in each" }
+      ]
+    },
+    {
+      "id": "round3",
+      "title": "Round 3",
+      "due": "17:00",
+      "tasks": [
+        { "id": "r3-washroom", "title": "Washrooms cleaned", "hint": "Floor, basin, tissue and soap", "photo": true },
+        { "id": "r3-perfume", "title": "Perfume sprayed (3 of 3)", "hint": "Reception, open area and washrooms" },
+        { "id": "r3-dustbin", "title": "Dustbin polythene changed", "hint": "All dustbins, new polythene in each" }
+      ]
+    }
+  ]
+}
