@@ -8,6 +8,15 @@ Open the link on any phone: no sign-in, no app.
 - The owner opens the same link to see live status. The page refreshes every 60 seconds and whenever the tab is reopened.
 - Each day starts fresh automatically at **11 pm India time** (`"resetAt": "23:00"` in `tasks.json`; change it there). After 11 pm the page shows the next day's blank list; that day's ticks stay in **History**.
 
+## Owner notes
+
+Owners tap **Owner login** at the bottom of the page and enter the owner PIN once (it is remembered on that phone).
+They then get a **Note for staff** box: a message and an optional photo. The note shows in yellow at the top of the staff list
+until the staff taps **Mark done** or sends a photo back. Done notes turn green and stay visible for that day; History shows them too.
+
+The PIN is the `OWNER_PIN` environment variable in Vercel (Settings → Environment Variables). After changing it, redeploy.
+After 10 wrong tries in an hour, owner login is blocked for that hour.
+
 ## Changing the tasks
 
 Edit **`tasks.json`** (on GitHub: open the file → pencil icon → Commit changes).

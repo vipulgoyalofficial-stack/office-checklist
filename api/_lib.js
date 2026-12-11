@@ -48,6 +48,7 @@ function isDate(s) {
 
 const key = (date, part) => `${PREFIX}:${date}:${part}`;
 const DAYS_KEY = `${PREFIX}:days`;
+const NOTES_KEY = `${PREFIX}:notes`; // owner notes for staff, by id
 
 // Some sections only appear on certain days, e.g. the second Saturday:
 //   "onlyOn": { "weekdays": ["sat"], "weeksOfMonth": [2] }
@@ -127,4 +128,4 @@ function handle(fn) {
   };
 }
 
-module.exports = { TASKS, tasksForDate, TZ, RESET, getRedis, todayIST, calendarDateIST, timeIST, isDate, key, DAYS_KEY, findTask, ensureDay, log, parseHash, send, handle };
+module.exports = { TASKS, tasksForDate, TZ, RESET, getRedis, todayIST, calendarDateIST, timeIST, isDate, key, DAYS_KEY, NOTES_KEY, findTask, ensureDay, log, parseHash, send, handle };

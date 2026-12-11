@@ -92,6 +92,29 @@
   .toast { position: fixed; left: 50%; bottom: calc(20px + env(safe-area-inset-bottom)); transform: translateX(-50%); background: #222; color: #fff;
     padding: 10px 16px; border-radius: 10px; font-size: 14px; opacity: 0; transition: opacity .2s; pointer-events: none; max-width: 90vw; z-index: 30; }
   .toast.on { opacity: 1; }
+
+  /* owner notes */
+  .note { background: #fff8db; border: 1.5px solid #f0d36b; border-radius: var(--radius); margin-top: 14px; padding: 12px 14px; }
+  .note.done { background: var(--ok-bg); border-color: #a9dcbc; }
+  .note .nh { display: flex; justify-content: space-between; gap: 8px; font-size: 13px; color: var(--warn); font-weight: 700; }
+  .note.done .nh { color: var(--ok); }
+  .note .nt { font-size: 16px; margin-top: 6px; white-space: pre-wrap; word-wrap: break-word; }
+  .note .nactions { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 10px; align-items: center; }
+  .btn { border: 0; border-radius: 10px; padding: 10px 14px; font-size: 15px; font-weight: 600; min-height: 44px; }
+  .btn.go { background: var(--ok); color: #fff; }
+  .btn.main { background: var(--brand); color: #fff; }
+  .btn.ghost { background: transparent; color: var(--muted); border: 1px solid var(--line); }
+  .btn.del { background: transparent; color: var(--late); padding: 6px 8px; min-height: 0; font-size: 13px; }
+  .btn:disabled { opacity: .6; }
+  .compose { background: var(--card); border: 1.5px solid var(--brand); border-radius: var(--radius); margin-top: 14px; padding: 12px 14px; }
+  .compose h3 { margin: 0 0 8px; font-size: 15px; }
+  .compose textarea, .ownerform input { font: inherit; width: 100%; border: 1px solid var(--line); border-radius: 10px; padding: 10px; }
+  .compose textarea { min-height: 80px; resize: vertical; }
+  .compose .row, .ownerform .row { display: flex; gap: 8px; margin-top: 8px; align-items: center; flex-wrap: wrap; }
+  .compose .prev { width: 64px; height: 64px; border-radius: 8px; object-fit: cover; }
+  .ownerbar { text-align: center; margin-top: 22px; font-size: 13px; color: var(--muted); }
+  .ownerbar button { background: none; border: 0; color: var(--muted); text-decoration: underline; font-size: 13px; padding: 8px; }
+  .ownerform { background: var(--card); border: 1px solid var(--line); border-radius: var(--radius); margin-top: 10px; padding: 12px 14px; text-align: left; }
 </style>
 </head>
 <body>
@@ -123,11 +146,24 @@
   </div>
   <div class="meta"><span id="dateLabel"></span><span id="updated"></span></div>
   <div id="banner" class="banner" hidden></div>
+  <div id="compose" class="compose" hidden>
+    <h3>📝 Note for staff</h3>
+    <textarea id="noteText" maxlength="1000" placeholder="e.g. Subhashji, the washroom was dirty. Please get it cleaned."></textarea>
+    <div class="row">
+      <label class="cam" id="notePhotoBtn">📷 Add photo<input type="file" accept="image/*" id="notePhoto"></label>
+      <img class="prev" id="notePrev" alt="" hidden>
+      <button class="btn ghost" id="noteClearPhoto" hidden>Remove photo</button>
+      <span style="flex:1"></span>
+      <button class="btn main" id="noteSend">Send note</button>
+    </div>
+  </div>
+  <div id="notes"></div>
   <div id="list"><div class="empty">Loading…</div></div>
   <details class="log" id="logBox">
     <summary>Activity log (<span id="logCount">0</span>)</summary>
     <div id="logList"></div>
   </details>
+  <div class="ownerbar" id="ownerBar"></div>
 </main>
 
 <div class="viewer" id="viewer"><button id="viewerClose" aria-label="Close">✕</button><img id="viewerImg" alt=""><div class="cap" id="viewerCap"></div></div>
@@ -232,16 +268,135 @@ function render() {
     return `<section class="group"><div class="ghead"><h2>${esc(sec.title)} ${sec.from && sec.due ? `<span class="due">· ${dueLabel(sec.from)} to ${dueLabel(sec.due)}</span>` : sec.due ? `<span class="due">· by ${dueLabel(sec.due)}</span>` : ''}</h2>${pill}</div>${rows}</section>`;
   }).join('');
   $('list').innerHTML = html || '<div class="empty">No tasks.</div>';
+  renderNotes(editable);
   $('count').textContent = `${done} of ${total} done`;
   $('barFill').style.width = total ? (done / total * 100) + '%' : '0';
 
-  const names = { tick: 'Ticked', untick: 'Unticked', photo: 'Photo added' };
+  const names = { tick: 'Ticked', untick: 'Unticked', photo: 'Photo added', note: 'Owner note', notedone: 'Note done', notephoto: 'Photo for note', notedelete: 'Note removed' };
   const log = [...s.log].reverse();
   $('logCount').textContent = log.length;
   $('logList').innerHTML = log.length ? log.map(l =>
     `<div class="logrow"><b>${fmtTime(l.at)}</b><span class="${l.action === 'untick' ? 'un' : ''}">${names[l.action] || esc(l.action)}: ${esc(l.title)}${l.section ? ` <span style="color:var(--muted)">(${esc(l.section)})</span>` : ''}</span></div>`
   ).join('') : '<div class="empty">Nothing yet.</div>';
 }
+
+// ---- owner notes ----
+let ownerPin = localStorage.getItem('ownerPin') || '';
+let notePhotoBlob = null;
+let notePhotoPending = null;   // the photo still being shrunk; Send waits for it
+
+function renderNotes(editable) {
+  const notes = (state && state.notes) || [];
+  $('notes').innerHTML = notes.map(n => {
+    const photos = [n.photo ? { url: n.photo, at: n.at, cap: 'Owner photo' } : null, ...(n.staffPhotos || []).map(p => ({ ...p, cap: 'Staff photo' }))].filter(Boolean);
+    const thumbs = photos.map(p => `<img class="thumb" src="${esc(p.url)}" data-full="${esc(p.url)}" data-cap="${esc(p.cap)} · ${fmtTime(p.at)}" alt="${esc(p.cap)}">`).join('');
+    const b = busy.has('n:' + n.id);
+    const actions = editable && !n.done ? `
+        <button class="btn go" data-note-done="${esc(n.id)}" ${b ? 'disabled' : ''}>✓ Mark done</button>
+        <label class="cam ${b ? 'busy' : ''}">📷 ${b ? 'Saving…' : 'Photo'}<input type="file" accept="image/*" capture="environment" data-note-photo="${esc(n.id)}"></label>` : '';
+    const del = ownerPin && editable ? `<button class="btn del" data-note-del="${esc(n.id)}">Delete</button>` : '';
+    return `<div class="note ${n.done ? 'done' : ''}">
+      <div class="nh"><span>📌 Note from owner · ${fmtTime(n.at)}${n.date !== state.date ? ' (' + esc(n.date.slice(8)) + '/' + esc(n.date.slice(5, 7)) + ')' : ''}</span>${del}</div>
+      ${n.text ? `<div class="nt">${esc(n.text)}</div>` : ''}
+      ${n.done ? `<div class="when">Done at ${fmtTime(n.doneAt)}</div>` : ''}
+      ${(thumbs || actions) ? `<div class="nactions">${thumbs}${actions}</div>` : ''}
+    </div>`;
+  }).join('');
+}
+
+function renderOwner() {
+  const on = !!ownerPin;
+  $('compose').hidden = !(on && mode === 'today');
+  $('ownerBar').innerHTML = on
+    ? `Owner mode is on · <button id="ownerOut">Log out</button>`
+    : `<button id="ownerIn">Owner login</button><div id="ownerForm"></div>`;
+}
+
+$('ownerBar').addEventListener('click', async (e) => {
+  if (e.target.id === 'ownerOut') { ownerPin = ''; localStorage.removeItem('ownerPin'); renderOwner(); if (state) render(); return; }
+  if (e.target.id === 'ownerIn') {
+    $('ownerForm').innerHTML = `<div class="ownerform"><label for="pinInput"><b>Owner PIN</b></label>
+      <div class="row"><input id="pinInput" type="password" inputmode="numeric" autocomplete="current-password" style="flex:1">
+      <button class="btn main" id="pinGo">Log in</button></div></div>`;
+    $('pinInput').focus();
+    return;
+  }
+  if (e.target.id === 'pinGo') {
+    const pin = $('pinInput').value.trim();
+    if (!pin) return;
+    e.target.disabled = true;
+    try {
+      await api('/api/note', { method: 'POST', headers: { 'Content-Type': 'application/json', 'x-owner-pin': pin }, body: JSON.stringify({ action: 'check' }) });
+      ownerPin = pin; localStorage.setItem('ownerPin', pin);
+      toast('Owner mode on');
+      renderOwner(); if (state) render();
+      window.scrollTo({ top: 0, behavior: 'smooth' });
+    } catch (err) { toast(err.message); e.target.disabled = false; }
+  }
+});
+
+$('notePhoto').addEventListener('change', async () => {
+  const f = $('notePhoto').files && $('notePhoto').files[0];
+  if (!f) return;
+  $('noteSend').disabled = true;
+  try {
+    notePhotoPending = shrink(f);
+    notePhotoBlob = await notePhotoPending;
+    $('notePrev').src = URL.createObjectURL(notePhotoBlob); $('notePrev').hidden = false; $('noteClearPhoto').hidden = false;
+  } catch (err) { toast(err.message); }
+  notePhotoPending = null; $('noteSend').disabled = false;
+  $('notePhoto').value = '';
+});
+$('noteClearPhoto').onclick = () => { notePhotoBlob = null; $('notePrev').hidden = true; $('noteClearPhoto').hidden = true; };
+
+const blobToB64 = (blob) => new Promise((ok, bad) => { const r = new FileReader(); r.onload = () => ok(String(r.result).split(',')[1]); r.onerror = () => bad(new Error('Could not read the photo')); r.readAsDataURL(blob); });
+
+$('noteSend').onclick = async () => {
+  if (notePhotoPending) { try { await notePhotoPending; } catch {} }
+  const text = $('noteText').value.trim();
+  if (!text && !notePhotoBlob) { toast('Write a note or add a photo'); return; }
+  $('noteSend').disabled = true; $('noteSend').textContent = 'Sending…';
+  try {
+    const photo = notePhotoBlob ? await blobToB64(notePhotoBlob) : null;
+    await api('/api/note', { method: 'POST', headers: { 'Content-Type': 'application/json', 'x-owner-pin': ownerPin }, body: JSON.stringify({ action: 'add', text, photo }) });
+    $('noteText').value = ''; $('noteClearPhoto').onclick();
+    toast('Note sent ✓');
+    load();
+  } catch (err) {
+    toast('Note not sent: ' + err.message);
+    if (/PIN/.test(err.message)) { ownerPin = ''; localStorage.removeItem('ownerPin'); renderOwner(); }
+  } finally { $('noteSend').disabled = false; $('noteSend').textContent = 'Send note'; }
+};
+
+$('notes').addEventListener('click', async (e) => {
+  const img = e.target.closest('.thumb');
+  if (img) { $('viewerImg').src = img.dataset.full; $('viewerCap').textContent = img.dataset.cap; $('viewer').classList.add('on'); return; }
+  const doneBtn = e.target.closest('[data-note-done]'), delBtn = e.target.closest('[data-note-del]');
+  if (!doneBtn && !delBtn) return;
+  const id = (doneBtn || delBtn).dataset.noteDone || (doneBtn || delBtn).dataset.noteDel;
+  if (delBtn && !confirm('Delete this note?')) return;
+  busy.add('n:' + id); gen++; renderNotes(true);
+  try {
+    const headers = { 'Content-Type': 'application/json' };
+    if (delBtn) headers['x-owner-pin'] = ownerPin;
+    await api('/api/note', { method: 'POST', headers, body: JSON.stringify({ action: delBtn ? 'delete' : 'done', id }) });
+    toast(delBtn ? 'Note deleted' : 'Marked done ✓');
+  } catch (err) { toast(err.message); }
+  finally { busy.delete('n:' + id); gen++; load(); }
+});
+
+$('notes').addEventListener('change', async (e) => {
+  const input = e.target.closest('[data-note-photo]');
+  if (!input || !input.files || !input.files[0]) return;
+  const id = input.dataset.notePhoto, file = input.files[0];
+  busy.add('n:' + id); gen++; renderNotes(true);
+  try {
+    const photo = await blobToB64(await shrink(file));
+    await api('/api/note', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ action: 'photo', id, photo }) });
+    toast('Photo saved, note done ✓');
+  } catch (err) { toast('Photo not saved: ' + err.message); }
+  finally { busy.delete('n:' + id); gen++; load(); }
+});
 
 // ---- ticking ----
 $('list').addEventListener('click', async (e) => {
@@ -321,7 +476,8 @@ async function setMode(m) {
     $('dateInput').max = state ? state.today : '';
     loadDays();
   }
-  state = null; $('list').innerHTML = '<div class="empty">Loading…</div>';
+  state = null; $('list').innerHTML = '<div class="empty">Loading…</div>'; $('notes').innerHTML = '';
+  renderOwner();
   await load();
 }
 async function loadDays() {
@@ -342,6 +498,7 @@ document.addEventListener('visibilitychange', () => { if (document.visibilitySta
 window.addEventListener('pageshow', (e) => { if (e.persisted) load(); });
 window.addEventListener('focus', () => load());
 
+renderOwner();
 load();
 
 // ---- install as a phone app ----
