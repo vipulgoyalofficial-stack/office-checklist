@@ -26,6 +26,7 @@ Vercel redeploys by itself in about a minute.
 - `"from": "10:00"` with `due` shows a time window ("10:00 am to 11:00 am").
 - `"onlyOn": { "weekdays": ["sat"], "weeksOfMonth": [2] }` shows a group only on the second Saturday of each month.
 - Each task has an `id` (must be unique, never reuse an old one for a different task), a `title`, a `hint`, and `"photo": true` if it needs a photo.
+- Add `"screenshots": true` next to `"photo": true` when the staff should upload screenshots from the phone's gallery instead of taking a camera photo (e.g. the daily fast.com speed test for every Wi-Fi). Any photo button can take several pictures at once; they all go into the same task.
 - Past days in History keep the task list they had on that day.
 
 ## How it is built

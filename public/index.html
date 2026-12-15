@@ -176,6 +176,7 @@ let mode = 'today';          // 'today' | 'history'
 let histDate = null;
 let state = null;
 let busy = new Set();        // task ids with a request in flight
+const busyLabel = {};        // upload progress text by task id ("Uploading 2 of 3…")
 let loading = false;
 let again = false;           // another load was asked for while one was running
 let gen = 0;                 // goes up on every tick, so an older load can't wipe a newer tick
@@ -245,7 +246,7 @@ function render() {
       const photos = s.photos[t.id] || [];
       const thumbs = photos.map(p => `<img class="thumb" loading="lazy" src="${esc(p.url)}" data-full="${esc(p.url)}" data-cap="${esc(t.title)} · ${fmtTime(p.at)}" alt="Photo at ${fmtTime(p.at)}">`).join('');
       const cam = editable && t.photo
-        ? `<label class="cam ${busy.has('p:' + t.id) ? 'busy' : ''}">📷 ${busy.has('p:' + t.id) ? 'Uploading…' : (photos.length ? 'Add photo' : 'Take photo')}<input type="file" accept="image/*" capture="environment" data-photo="${esc(t.id)}"></label>`
+        ? `<label class="cam ${busy.has('p:' + t.id) ? 'busy' : ''}">📷 ${busy.has('p:' + t.id) ? (busyLabel[t.id] || 'Uploading…') : t.screenshots ? (photos.length ? 'Add more screenshots' : 'Add screenshots') : (photos.length ? 'Add photo' : 'Take photo')}<input type="file" accept="image/*" multiple ${t.screenshots ? '' : 'capture="environment"'} data-photo="${esc(t.id)}"></label>`
         : '';
       const need = t.photo && !photos.length && (isDone || !editable) ? `<div class="need">⚠ Photo needed</div>` : '';
       return `<div class="task ${isDone ? 'done' : ''}">
@@ -442,18 +443,30 @@ function shrink(file, max = 1280, quality = 0.8) {
   });
 }
 
+// A photo button can take several pictures at once (e.g. one speed-test
+// screenshot per Wi-Fi). They are uploaded one after another to the same task.
 $('list').addEventListener('change', async (e) => {
   const input = e.target.closest('[data-photo]');
   if (!input || !input.files || !input.files[0]) return;
-  const id = input.dataset.photo, file = input.files[0];
-  busy.add('p:' + id); gen++; render();
+  const id = input.dataset.photo, files = Array.from(input.files);
+  input.value = '';
+  if (busy.has('p:' + id)) return;
+  busy.add('p:' + id);
+  let saved = 0; const failed = [];
   try {
-    const blob = await shrink(file);
-    await api('/api/photo?taskId=' + encodeURIComponent(id), { method: 'POST', headers: { 'Content-Type': 'application/octet-stream' }, body: blob });
-    toast('Photo saved ✓');
-  } catch (err) {
-    toast('Photo not saved: ' + err.message);
-  } finally { busy.delete('p:' + id); gen++; load(); }
+    for (let i = 0; i < files.length; i++) {
+      busyLabel[id] = files.length > 1 ? `Uploading ${i + 1} of ${files.length}…` : 'Uploading…';
+      gen++; render();
+      try {
+        const blob = await shrink(files[i]);
+        await api('/api/photo?taskId=' + encodeURIComponent(id), { method: 'POST', headers: { 'Content-Type': 'application/octet-stream' }, body: blob });
+        saved++;
+      } catch (err) { failed.push(err.message); }
+    }
+    if (!failed.length) toast(saved > 1 ? `${saved} photos saved ✓` : 'Photo saved ✓');
+    else if (saved) toast(`${saved} saved, ${failed.length} not saved: ${failed[0]}. Add the missing ones again.`);
+    else toast('Photo not saved: ' + failed[0]);
+  } finally { busy.delete('p:' + id); delete busyLabel[id]; gen++; load(); }
 });
 
 // ---- viewer ----

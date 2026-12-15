@@ -11,6 +11,15 @@
       ]
     },
     {
+      "id": "opening",
+      "title": "Office opening",
+      "from": "09:00",
+      "due": "09:30",
+      "tasks": [
+        { "id": "o-internet", "title": "Internet speed checked on all Wi-Fi", "hint": "Connect your phone to each office Wi-Fi one by one and run a speed test on fast.com. Upload the screenshot of every Wi-Fi here, all in this same photo option. If any Wi-Fi is slow or not working, tell the owner", "photo": true, "screenshots": true }
+      ]
+    },
+    {
       "id": "morning",
       "title": "Morning cleaning",
       "due": "10:00",
