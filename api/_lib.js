@@ -1,5 +1,6 @@
 // Shared helpers for the API functions. Files starting with "_" are not
 // turned into URLs by Vercel.
+const crypto = require('crypto');
 const { Redis } = require('@upstash/redis');
 const TASKS = require('../tasks.json');
 
@@ -20,10 +21,11 @@ function getRedis() {
   return redis;
 }
 
-// The checklist day starts fresh at "resetAt" in tasks.json (India time,
-// default 7 pm). From that time on, ticks belong to the next day's list,
-// so the page goes blank at 7 pm and is ready for the next morning.
-const RESET = /^\d{1,2}:\d{2}$/.test(TASKS.resetAt || '') ? TASKS.resetAt : '19:00';
+// The checklist day starts fresh at "resetAt" in tasks.json (India time).
+// A morning time such as "06:00": until 6 am the page still shows the
+// previous day's list, so the day's ticks stay visible overnight.
+// An evening time such as "23:00": from 11 pm the page shows the next day's list.
+const RESET = /^\d{1,2}:\d{2}$/.test(TASKS.resetAt || '') ? TASKS.resetAt : '06:00';
 const [RESET_H, RESET_M] = RESET.split(':').map(Number);
 
 function calendarDateIST(d = new Date()) {
@@ -34,8 +36,16 @@ function calendarDateIST(d = new Date()) {
 function todayIST(d = new Date()) {
   const p = new Intl.DateTimeFormat('en-GB', { timeZone: TZ, hour: '2-digit', minute: '2-digit', hour12: false }).formatToParts(d);
   const mins = (+p.find((x) => x.type === 'hour').value % 24) * 60 + +p.find((x) => x.type === 'minute').value;
-  const afterReset = mins >= RESET_H * 60 + RESET_M;
-  return calendarDateIST(afterReset ? new Date(d.getTime() + 24 * 3600 * 1000) : d);
+  const reset = RESET_H * 60 + RESET_M;
+  if (reset >= 12 * 60) return calendarDateIST(mins >= reset ? new Date(d.getTime() + 24 * 3600 * 1000) : d);
+  return calendarDateIST(mins < reset ? new Date(d.getTime() - 24 * 3600 * 1000) : d);
+}
+
+// YYYY-MM-DD plus/minus whole days.
+function addDays(date, n) {
+  const d = new Date(date + 'T00:00:00Z');
+  d.setUTCDate(d.getUTCDate() + n);
+  return d.toISOString().slice(0, 10);
 }
 
 function timeIST(ms) {
@@ -110,6 +120,32 @@ function parseHash(h) {
   return out;
 }
 
+// ---- owner PIN ----
+// The PIN is the OWNER_PIN environment variable in Vercel. The page sends it
+// in the "x-owner-pin" header. 10 wrong tries in an hour block owner login.
+function pinMatches(given) {
+  const want = process.env.OWNER_PIN || '';
+  if (!want || typeof given !== 'string') return false;
+  const a = crypto.createHash('sha256').update(given).digest();
+  const b = crypto.createHash('sha256').update(want).digest();
+  return crypto.timingSafeEqual(a, b);
+}
+
+async function requireOwner(r, req) {
+  if (!process.env.OWNER_PIN) {
+    const e = new Error('The owner PIN is not set up yet. Add OWNER_PIN in Vercel → Settings → Environment Variables, then redeploy.');
+    e.status = 503; throw e;
+  }
+  const failKey = `${PREFIX}:pinfail`;
+  const fails = Number(await r.get(failKey)) || 0;
+  if (fails >= 10) { const e = new Error('Too many wrong PIN tries. Please wait an hour.'); e.status = 429; throw e; }
+  if (!pinMatches(req.headers['x-owner-pin'])) {
+    await r.incr(failKey);
+    await r.expire(failKey, 3600);
+    const e = new Error('Wrong owner PIN'); e.status = 401; throw e;
+  }
+}
+
 function send(res, status, body) {
   res.statusCode = status;
   res.setHeader('Content-Type', 'application/json; charset=utf-8');
@@ -128,4 +164,4 @@ function handle(fn) {
   };
 }
 
-module.exports = { TASKS, tasksForDate, TZ, RESET, getRedis, todayIST, calendarDateIST, timeIST, isDate, key, DAYS_KEY, NOTES_KEY, findTask, ensureDay, log, parseHash, send, handle };
+module.exports = { TASKS, tasksForDate, TZ, RESET, getRedis, todayIST, calendarDateIST, addDays, timeIST, isDate, key, requireOwner, DAYS_KEY, NOTES_KEY, findTask, ensureDay, log, parseHash, send, handle };

@@ -1,6 +1,6 @@
 {
   "office": "WorkBae Coworking, Jaipur",
-  "resetAt": "23:00",
+  "resetAt": "06:00",
   "sections": [
     {
       "id": "arrival",
@@ -54,6 +54,17 @@
         { "id": "lm-outside", "title": "Outside area cleaned (1 of 2)", "hint": "Pick up cigarette butts and litter, sweep the entrance and outside area", "photo": true },
         { "id": "lm-stairs", "title": "Stairs swept (1 of 2)", "hint": "All stairs from the entrance up", "photo": true },
         { "id": "lm-perfume", "title": "Perfume sprayed everywhere", "hint": "At 11:15 am: all cabins, reception, common areas and washrooms" }
+      ]
+    },
+    {
+      "id": "members",
+      "title": "Members count",
+      "from": "12:30",
+      "due": "12:45",
+      "tasks": [
+        { "id": "n-floor1", "title": "Members on the first floor", "hint": "At 12:30 pm count the members present on the first floor and write the number", "number": true },
+        { "id": "n-floor2", "title": "Members on the second floor", "hint": "At 12:30 pm count the members present on the second floor and write the number", "number": true },
+        { "id": "n-floor3", "title": "Members on the third floor", "hint": "At 12:30 pm count the members present on the third floor and write the number", "number": true }
       ]
     },
     {

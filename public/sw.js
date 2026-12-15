@@ -2,7 +2,7 @@
 // The page always loads fresh from the internet; a saved copy is used only
 // when there is no connection, so it still opens. Ticks and photos (/api/)
 // are never saved here: they always go to the server.
-const CACHE = 'checklist-v2';
+const CACHE = 'checklist-v3';
 const SHELL = ['/', '/manifest.webmanifest', '/icons/icon-192.png', '/icons/icon-512.png', '/icons/icon-maskable-512.png', '/icons/logo-white-96.png'];
 
 self.addEventListener('install', (e) => {
@@ -30,5 +30,16 @@ self.addEventListener('fetch', (e) => {
         return res;
       })
       .catch(() => caches.match(e.request.mode === 'navigate' ? '/' : e.request))
+  );
+});
+
+// Tapping a late-task notification opens the checklist.
+self.addEventListener('notificationclick', (e) => {
+  e.notification.close();
+  e.waitUntil(
+    self.clients.matchAll({ type: 'window', includeUncontrolled: true }).then((list) => {
+      for (const c of list) if ('focus' in c) return c.focus();
+      return self.clients.openWindow('/');
+    })
   );
 });

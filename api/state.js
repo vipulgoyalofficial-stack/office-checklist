@@ -7,13 +7,14 @@ module.exports = handle(async (req, res) => {
   const date = isDate(q.date) ? q.date : today;
   const r = getRedis();
 
-  const [snap, status, photos, log, notesRaw] = await r
+  const [snap, status, photos, log, notesRaw, ratingRaw] = await r
     .pipeline()
     .get(key(date, 'tasks'))
     .hgetall(key(date, 'status'))
     .hgetall(key(date, 'photos'))
     .lrange(key(date, 'log'), 0, -1)
     .hgetall(NOTES_KEY)
+    .get(key(date, 'rating'))
     .exec();
 
   // Owner notes: today shows every open note plus those finished today;
@@ -37,6 +38,7 @@ module.exports = handle(async (req, res) => {
     status: parseHash(status),
     photos: parseHash(photos),
     notes,
+    rating: (() => { try { return ratingRaw ? JSON.parse(ratingRaw) : null; } catch { return null; } })(),
     log: (log || []).map((l) => { try { return JSON.parse(l); } catch { return null; } }).filter(Boolean),
   });
 });

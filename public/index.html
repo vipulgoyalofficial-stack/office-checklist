@@ -114,6 +114,22 @@
   .compose .prev { width: 64px; height: 64px; border-radius: 8px; object-fit: cover; }
   .ownerbar { text-align: center; margin-top: 22px; font-size: 13px; color: var(--muted); }
   .ownerbar button { background: none; border: 0; color: var(--muted); text-decoration: underline; font-size: 13px; padding: 8px; }
+  .numrow { display: flex; gap: 8px; margin-top: 8px; align-items: center; }
+  .numrow input { font: inherit; font-size: 18px; width: 96px; padding: 8px 10px; border: 1.5px solid var(--line); border-radius: 10px; }
+  .numval { font-size: 22px; font-weight: 700; color: var(--ok); margin-top: 4px; }
+  .rating { background: var(--card); border: 1px solid var(--line); border-radius: var(--radius); margin-top: 14px; padding: 12px 14px; text-align: center; }
+  .rating h3 { margin: 0 0 6px; font-size: 15px; }
+  .rating .big { font-size: 44px; line-height: 1.1; }
+  .rating .lbl { font-weight: 700; font-size: 17px; }
+  .rating .lbl.good { color: var(--ok); } .rating .lbl.average { color: var(--warn); } .rating .lbl.bad { color: var(--late); }
+  .rating .sub { color: var(--muted); font-size: 13px; margin-top: 2px; }
+  .rbtns { display: flex; gap: 8px; margin-top: 10px; }
+  .rbtns button { flex: 1; border: 1.5px solid var(--line); background: #fff; border-radius: 12px; padding: 8px 4px; font-size: 14px; font-weight: 600; }
+  .rbtns button span { display: block; font-size: 30px; }
+  .rbtns button.on { border-color: var(--brand); background: #eef3f1; }
+  .alerts { background: #eef3f1; border: 1px solid #c7d8d2; border-radius: var(--radius); margin-top: 14px; padding: 10px 14px; font-size: 14px; }
+  .alerts .row { display: flex; gap: 10px; align-items: center; justify-content: space-between; }
+  .alerts ol { margin: 8px 0 2px; padding-left: 20px; color: var(--muted); }
   .ownerform { background: var(--card); border: 1px solid var(--line); border-radius: var(--radius); margin-top: 10px; padding: 12px 14px; text-align: left; }
 </style>
 </head>
@@ -158,7 +174,9 @@
     </div>
   </div>
   <div id="notes"></div>
+  <div id="alerts" class="alerts" hidden></div>
   <div id="list"><div class="empty">Loading…</div></div>
+  <div id="rating" class="rating" hidden></div>
   <details class="log" id="logBox">
     <summary>Activity log (<span id="logCount">0</span>)</summary>
     <div id="logList"></div>
@@ -230,11 +248,13 @@ function render() {
   const editable = mode === 'today' && isToday;
   $('office').textContent = s.tasks.office || 'Office';
   $('heading').textContent = editable ? "Today's checklist" : 'History';
-  // After the evening reset the open list is tomorrow's: nothing on it is late yet.
+  // After an evening reset the open list is tomorrow's: nothing on it is late yet.
   const early = !!(s.calendarToday && s.date > s.calendarToday);
-  $('dateLabel').textContent = fmtDate(s.date) + (editable && early ? ' · new list (today is saved in History)' : '');
+  // With a morning reset (6 am), after midnight the open list is still yesterday's: all of it is late.
+  const overnight = !!(s.calendarToday && s.date < s.calendarToday);
+  $('dateLabel').textContent = fmtDate(s.date) + (editable && early ? ' · new list (today is saved in History)' : '') + (editable && overnight ? ` · new list starts at ${dueLabel(s.resetAt || '06:00')}` : '');
 
-  const nowMin = early ? -1 : nowMinutesIST();
+  const nowMin = early ? -1 : overnight ? 24 * 60 : nowMinutesIST();
   let total = 0, done = 0;
   const html = s.tasks.sections.map(sec => {
     let sd = 0;
@@ -249,13 +269,17 @@ function render() {
         ? `<label class="cam ${busy.has('p:' + t.id) ? 'busy' : ''}">📷 ${busy.has('p:' + t.id) ? (busyLabel[t.id] || 'Uploading…') : t.screenshots ? (photos.length ? 'Add more screenshots' : 'Add screenshots') : (photos.length ? 'Add photo' : 'Take photo')}<input type="file" accept="image/*" multiple ${t.screenshots ? '' : 'capture="environment"'} data-photo="${esc(t.id)}"></label>`
         : '';
       const need = t.photo && !photos.length && (isDone || !editable) ? `<div class="need">⚠ Photo needed</div>` : '';
+      const num = !t.number ? ''
+        : isDone ? `<div class="numval">${esc(st.value ?? '?')}</div>`
+        : editable ? `<div class="numrow"><input type="number" inputmode="numeric" min="0" max="9999" step="1" placeholder="0" data-num="${esc(t.id)}" aria-label="${esc(t.title)}"><button class="btn main" data-num-save="${esc(t.id)}" ${busy.has(t.id) ? 'disabled' : ''}>Save</button></div>`
+        : `<div class="need">⚠ Number not written</div>`;
       return `<div class="task ${isDone ? 'done' : ''}">
         <button class="tick" data-tick="${esc(t.id)}" ${editable ? '' : 'disabled'} aria-label="${isDone ? 'Untick' : 'Tick'} ${esc(t.title)}">✓</button>
         <div class="body">
           <div class="title">${esc(t.title)}</div>
           ${t.hint ? `<div class="hint">${esc(t.hint)}</div>` : ''}
           ${isDone ? `<div class="when">Done at ${fmtTime(st.at)}</div>` : ''}
-          ${need}
+          ${need}${num}
           ${(thumbs || cam) ? `<div class="photos">${thumbs}${cam}</div>` : ''}
         </div>
       </div>`;
@@ -270,14 +294,17 @@ function render() {
   }).join('');
   $('list').innerHTML = html || '<div class="empty">No tasks.</div>';
   renderNotes(editable);
+  renderRating();
+  renderAlerts(editable);
+  if (editable && !early && !overnight) checkOverdue(s, nowMin);   // no reminders between midnight and the new list
   $('count').textContent = `${done} of ${total} done`;
   $('barFill').style.width = total ? (done / total * 100) + '%' : '0';
 
-  const names = { tick: 'Ticked', untick: 'Unticked', photo: 'Photo added', note: 'Owner note', notedone: 'Note done', notephoto: 'Photo for note', notedelete: 'Note removed' };
+  const names = { tick: 'Ticked', untick: 'Unticked', photo: 'Photo added', note: 'Owner note', notedone: 'Note done', notephoto: 'Photo for note', notedelete: 'Note removed', rating: 'Owner rating' };
   const log = [...s.log].reverse();
   $('logCount').textContent = log.length;
   $('logList').innerHTML = log.length ? log.map(l =>
-    `<div class="logrow"><b>${fmtTime(l.at)}</b><span class="${l.action === 'untick' ? 'un' : ''}">${names[l.action] || esc(l.action)}: ${esc(l.title)}${l.section ? ` <span style="color:var(--muted)">(${esc(l.section)})</span>` : ''}</span></div>`
+    `<div class="logrow"><b>${fmtTime(l.at)}</b><span class="${l.action === 'untick' ? 'un' : ''}">${names[l.action] || esc(l.action)}: ${esc(l.title)}${l.value !== undefined ? ` = <b>${esc(l.value)}</b>` : ''}${l.section ? ` <span style="color:var(--muted)">(${esc(l.section)})</span>` : ''}</span></div>`
   ).join('') : '<div class="empty">Nothing yet.</div>';
 }
 
@@ -403,11 +430,16 @@ $('notes').addEventListener('change', async (e) => {
 $('list').addEventListener('click', async (e) => {
   const img = e.target.closest('.thumb');
   if (img) { $('viewerImg').src = img.dataset.full; $('viewerCap').textContent = img.dataset.cap; $('viewer').classList.add('on'); return; }
+  const save = e.target.closest('[data-num-save]');
+  if (save) return saveNumber(save.dataset.numSave);
   const btn = e.target.closest('[data-tick]');
   if (!btn || btn.disabled) return;
   const id = btn.dataset.tick;
   if (busy.has(id)) return;
   const was = !!(state.status[id] && state.status[id].done);
+  // A number task is ticked by saving its number.
+  const numInput = document.querySelector(`[data-num="${CSS.escape(id)}"]`);
+  if (!was && numInput) { if (numInput.value !== '') return saveNumber(id); numInput.focus(); toast('Write the number, then tap Save'); return; }
   if (was && !confirm('Untick this task? (Only if it was ticked by mistake.)')) return;
   busy.add(id); gen++;
   // show the change straight away, undo it if the server says no
@@ -424,6 +456,105 @@ $('list').addEventListener('click', async (e) => {
     toast('Not saved, please tap again. ' + err.message);
   } finally { busy.delete(id); gen++; load(); }
 });
+
+async function saveNumber(id) {
+  const input = document.querySelector(`[data-num="${CSS.escape(id)}"]`);
+  if (!input || busy.has(id)) return;
+  const raw = input.value.trim();
+  if (raw === '' || !/^\d+$/.test(raw)) { input.focus(); toast('Write a number (0 or more)'); return; }
+  busy.add(id); gen++;
+  try {
+    const r = await api('/api/tick', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ taskId: id, done: true, value: Number(raw) }) });
+    state.status[id] = { done: true, at: r.at, value: r.value };
+    toast('Saved ✓ ' + raw);
+  } catch (err) { toast('Not saved: ' + err.message); }
+  finally { busy.delete(id); gen++; render(); load(); }
+}
+$('list').addEventListener('keydown', (e) => { if (e.key === 'Enter' && e.target.dataset && e.target.dataset.num) saveNumber(e.target.dataset.num); });
+
+// ---- owner rating (Good / Average / Bad), the staff sees it ----
+const RATINGS = [['good', '😊', 'Good'], ['average', '😐', 'Average'], ['bad', '😞', 'Bad']];
+function renderRating() {
+  const s = state, box = $('rating');
+  if (!s) { box.hidden = true; return; }
+  const cur = s.rating && RATINGS.find(x => x[0] === s.rating.value);
+  const shown = cur
+    ? `<div class="big">${cur[1]}</div><div class="lbl ${cur[0]}">${cur[2]}</div><div class="sub">Given by the owner at ${fmtTime(s.rating.at)}</div>`
+    : `<div class="sub">${ownerPin ? 'Not rated yet. Tap one:' : 'The owner has not rated this day yet.'}</div>`;
+  const btns = ownerPin && !busy.has('rating')
+    ? `<div class="rbtns">${RATINGS.map(r => `<button data-rate="${r[0]}" class="${cur && cur[0] === r[0] ? 'on' : ''}"><span>${r[1]}</span>${r[2]}</button>`).join('')}</div>` : '';
+  box.innerHTML = `<h3>Owner's rating for the day</h3>${shown}${btns}`;
+  box.hidden = false;
+}
+$('rating').addEventListener('click', async (e) => {
+  const b = e.target.closest('[data-rate]');
+  if (!b || !ownerPin || !state) return;
+  const value = b.classList.contains('on') ? null : b.dataset.rate;   // tap the chosen one again to remove it
+  busy.add('rating'); gen++; renderRating();
+  try {
+    const r = await api('/api/rating', { method: 'POST', headers: { 'Content-Type': 'application/json', 'x-owner-pin': ownerPin }, body: JSON.stringify({ date: state.date, rating: value }) });
+    state.rating = r.rating;
+    toast(value ? 'Rating saved ✓' : 'Rating removed');
+  } catch (err) { toast(err.message); }
+  finally { busy.delete('rating'); gen++; renderRating(); load(); }
+});
+
+// ---- phone notifications when a group of tasks is late ----
+// While the app is open (or in the background on the phone), it checks every
+// minute. When a group passes its time with tasks still not done, the phone
+// shows a notification, once per group per day.
+const canNotify = 'Notification' in window && 'serviceWorker' in navigator;
+const isIOS = /iphone|ipad|ipod/i.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+const isInstalled = window.matchMedia('(display-mode: standalone)').matches || navigator.standalone === true;
+function renderAlerts(editable) {
+  const box = $('alerts');
+  if (!editable || ownerPin || localStorage.getItem('alertsHidden')) { box.hidden = true; return; }
+  let html = '';
+  if (canNotify && Notification.permission === 'granted') { box.hidden = true; return; }
+  if (canNotify && Notification.permission === 'denied') {
+    html = `<div>🔕 Reminders are blocked on this phone. To allow them: open the phone's <b>Settings → Apps → Chrome</b> (or the Checklist app) <b>→ Notifications</b> and turn them on.</div>`;
+  } else if (canNotify) {
+    html = `<div class="row"><span>🔔 Get a reminder on this phone when a task is late</span><button class="btn main" id="alertsOn">Turn on</button></div>`;
+  } else if (isIOS && !isInstalled) {
+    html = `<div>🔔 To get late-task reminders on iPhone, first add this app to the Home Screen:</div>
+      <ol><li>Open this page in <b>Safari</b></li><li>Tap the <b>Share</b> button (square with arrow)</li><li>Tap <b>Add to Home Screen</b>, then <b>Add</b></li><li>Open <b>Checklist</b> from the Home Screen and tap <b>Turn on</b> here</li></ol>`;
+  } else { box.hidden = true; return; }
+  box.innerHTML = html + `<div style="text-align:right"><button class="btn del" id="alertsHide" style="color:var(--muted)">Hide</button></div>`;
+  box.hidden = false;
+}
+$('alerts').addEventListener('click', async (e) => {
+  if (e.target.id === 'alertsHide') { localStorage.setItem('alertsHidden', '1'); $('alerts').hidden = true; return; }
+  if (e.target.id !== 'alertsOn') return;
+  try {
+    const p = await Notification.requestPermission();
+    if (p === 'granted') {
+      const reg = await navigator.serviceWorker.ready;
+      reg.showNotification('Reminders are on ✓', { body: 'You will get a message here when a task is late.', icon: '/icons/icon-192.png', tag: 'alerts-on' });
+    }
+  } catch (err) { toast(err.message); }
+  if (state) render();
+});
+async function checkOverdue(s, nowMin) {
+  if (!canNotify || Notification.permission !== 'granted' || ownerPin) return;
+  const late = [];
+  for (const sec of s.tasks.sections) {
+    if (!sec.due) continue;
+    const [h, m] = sec.due.split(':').map(Number);
+    if (nowMin <= h * 60 + m) continue;
+    const left = sec.tasks.filter(t => !(s.status[t.id] && s.status[t.id].done));
+    const k = `notified:${s.date}:${sec.id}`;
+    if (!left.length || localStorage.getItem(k)) continue;
+    late.push({ sec, left, k });
+  }
+  if (!late.length) return;
+  late.forEach(x => localStorage.setItem(x.k, '1'));
+  const title = late.length === 1 ? `⏰ Late: ${late[0].sec.title} (by ${dueLabel(late[0].sec.due)})` : `⏰ ${late.length} groups of tasks are late`;
+  const body = 'Still not done: ' + late.flatMap(x => x.left.map(t => t.title)).join(', ');
+  try {
+    const reg = await navigator.serviceWorker.ready;
+    await reg.showNotification(title, { body, icon: '/icons/icon-192.png', badge: '/icons/icon-192.png', tag: 'late-' + s.date, renotify: true, requireInteraction: true });
+  } catch { late.forEach(x => localStorage.removeItem(x.k)); }
+}
 
 // ---- photos ----
 function shrink(file, max = 1280, quality = 0.8) {
@@ -506,7 +637,10 @@ $('tabHistory').onclick = () => setMode('history');
 $('refreshBtn').onclick = () => load();
 
 // ---- auto refresh: every 60 s, and when the tab is opened again ----
-setInterval(() => { if (document.visibilityState === 'visible' && !busy.size) load(); }, 60000);
+setInterval(() => {
+  const remind = canNotify && Notification.permission === 'granted' && !ownerPin && mode === 'today';
+  if ((document.visibilityState === 'visible' || remind) && !busy.size) load();
+}, 60000);
 document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') load(); });
 window.addEventListener('pageshow', (e) => { if (e.persisted) load(); });
 window.addEventListener('focus', () => load());

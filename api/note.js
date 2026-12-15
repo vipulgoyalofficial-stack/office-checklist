@@ -8,33 +8,9 @@
 // OWNER_PIN environment variable set in Vercel.
 const crypto = require('crypto');
 const { put } = require('@vercel/blob');
-const { getRedis, todayIST, ensureDay, log, send, handle, NOTES_KEY } = require('./_lib');
+const { getRedis, todayIST, ensureDay, log, send, handle, NOTES_KEY, requireOwner } = require('./_lib');
 
 const MAX_PHOTO = 3 * 1024 * 1024;
-
-function pinMatches(given) {
-  const want = process.env.OWNER_PIN || '';
-  if (!want || typeof given !== 'string') return false;
-  const a = crypto.createHash('sha256').update(given).digest();
-  const b = crypto.createHash('sha256').update(want).digest();
-  return crypto.timingSafeEqual(a, b);
-}
-
-// Owner check, with a limit on wrong tries (10 per hour) so the PIN can't be guessed.
-async function requireOwner(r, req) {
-  if (!process.env.OWNER_PIN) {
-    const e = new Error('The owner PIN is not set up yet. Add OWNER_PIN in Vercel → Settings → Environment Variables, then redeploy.');
-    e.status = 503; throw e;
-  }
-  const failKey = 'wb:pinfail';
-  const fails = Number(await r.get(failKey)) || 0;
-  if (fails >= 10) { const e = new Error('Too many wrong PIN tries. Please wait an hour.'); e.status = 429; throw e; }
-  if (!pinMatches(req.headers['x-owner-pin'])) {
-    await r.incr(failKey);
-    await r.expire(failKey, 3600);
-    const e = new Error('Wrong owner PIN'); e.status = 401; throw e;
-  }
-}
 
 async function savePhoto(b64, name) {
   if (!process.env.BLOB_READ_WRITE_TOKEN) { const e = new Error('Photo storage is not connected.'); e.status = 503; throw e; }
