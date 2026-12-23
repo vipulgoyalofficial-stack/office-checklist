@@ -34,7 +34,7 @@ The server sends the alert when any phone has the app open, or at the 15-minute 
 
 ## Owner login and rating
 
-Tap **👤 Owner** at the top and enter the PIN (it is remembered on that phone). Then tap 😊 Good, 😐 Average or 😞 Bad. The staff sees it at the top of the list and gets an alert. Tap the chosen one again to remove it. It also works on past days in History.
+Tap **👤 Owner** at the top and enter the PIN (it is remembered on that phone). Then tap 😞 Bad, 😐 Average or 😊 Good. The staff sees it at the top of the list and gets an alert. Tap the chosen one again to remove it. It also works on past days in History.
 
 The PIN is chosen once with the private setup link; only a scrambled copy is saved. An `OWNER_PIN` environment variable in Vercel, if set, is used instead.
 

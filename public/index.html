@@ -497,8 +497,8 @@ async function saveNumber(id) {
 }
 $('list').addEventListener('keydown', (e) => { if (e.key === 'Enter' && e.target.dataset && e.target.dataset.num) saveNumber(e.target.dataset.num); });
 
-// ---- owner rating (Good / Average / Bad), the staff sees it ----
-const RATINGS = [['good', '😊', 'Good'], ['average', '😐', 'Average'], ['bad', '😞', 'Bad']];
+// ---- owner rating (Bad / Average / Good), the staff sees it ----
+const RATINGS = [['bad', '😞', 'Bad'], ['average', '😐', 'Average'], ['good', '😊', 'Good']];
 function renderRating() {
   const s = state, box = $('rating');
   if (!s) { box.hidden = true; return; }
