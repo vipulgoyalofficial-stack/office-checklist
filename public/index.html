@@ -28,8 +28,8 @@
   .top { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
   .brand { display: flex; align-items: center; gap: 10px; }
   .blogo { width: 36px; height: 36px; flex: none; }
-  .office { font-size: 13px; opacity: .8; letter-spacing: .02em; }
-  h1 { font-size: 20px; margin: 2px 0 0; font-weight: 650; }
+  .office { white-space: nowrap; font-size: 12px; opacity: .8; letter-spacing: .02em; }
+  h1 { white-space: nowrap; font-size: 19px; margin: 2px 0 0; font-weight: 650; }
   .hbtns { display: flex; gap: 8px; flex: none; }
   .refresh { min-height: 40px; min-width: 40px; background: rgba(255,255,255,.14); color: #fff; border: 0; border-radius: 999px; padding: 8px 12px; font-size: 14px; }
   .progress { margin-top: 12px; display: flex; align-items: center; gap: 10px; font-size: 14px; }
@@ -150,7 +150,7 @@
         <h1 id="heading">Today's checklist</h1>
         </div>
       </div>
-      <div class="hbtns"><button class="refresh" id="ownerIn">👤 Owner</button><button class="refresh" id="refreshBtn" aria-label="Refresh">↻</button></div>
+      <div class="hbtns"><button class="refresh" id="ownerIn">Owner</button><button class="refresh" id="refreshBtn" aria-label="Refresh">↻</button></div>
     </div>
     <div class="progress"><div class="bar"><i id="barFill"></i></div><span id="count">–</span></div>
     <div class="tabs">
