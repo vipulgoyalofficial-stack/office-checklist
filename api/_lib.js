@@ -48,6 +48,10 @@ function addDays(date, n) {
   return d.toISOString().slice(0, 10);
 }
 
+// History keeps today plus the last "keepDays" days. Older days are not shown.
+const KEEP_DAYS = Number.isInteger(TASKS.keepDays) && TASKS.keepDays > 0 ? TASKS.keepDays : 7;
+const oldestKept = (today = todayIST()) => addDays(today, -KEEP_DAYS);
+
 function timeIST(ms) {
   return new Intl.DateTimeFormat('en-IN', { timeZone: TZ, hour: 'numeric', minute: '2-digit', hour12: true }).format(new Date(ms));
 }
@@ -121,25 +125,37 @@ function parseHash(h) {
 }
 
 // ---- owner PIN ----
-// The PIN is the OWNER_PIN environment variable in Vercel. The page sends it
+// The owner chooses the PIN once with the private setup link (api/owner.js);
+// only a scrambled (scrypt) copy is saved. If the OWNER_PIN environment
+// variable is set in Vercel, that one is used instead. The page sends the PIN
 // in the "x-owner-pin" header. 10 wrong tries in an hour block owner login.
-function pinMatches(given) {
-  const want = process.env.OWNER_PIN || '';
-  if (!want || typeof given !== 'string') return false;
-  const a = crypto.createHash('sha256').update(given).digest();
-  const b = crypto.createHash('sha256').update(want).digest();
-  return crypto.timingSafeEqual(a, b);
+const OWNER_KEY = `${PREFIX}:ownerpin`;
+
+function hashPin(pin, salt = crypto.randomBytes(16).toString('hex')) {
+  return { salt, hash: crypto.scryptSync(pin, salt, 32).toString('hex') };
+}
+
+function pinMatches(given, saved) {
+  if (typeof given !== 'string' || !given || given.length > 64) return false;
+  const want = process.env.OWNER_PIN;
+  if (want) {
+    const a = crypto.createHash('sha256').update(given).digest();
+    const b = crypto.createHash('sha256').update(want).digest();
+    return crypto.timingSafeEqual(a, b);
+  }
+  return crypto.timingSafeEqual(Buffer.from(hashPin(given, saved.salt).hash, 'hex'), Buffer.from(saved.hash, 'hex'));
 }
 
 async function requireOwner(r, req) {
-  if (!process.env.OWNER_PIN) {
-    const e = new Error('The owner PIN is not set up yet. Add OWNER_PIN in Vercel → Settings → Environment Variables, then redeploy.');
+  const savedRaw = process.env.OWNER_PIN ? null : await r.get(OWNER_KEY);
+  if (!process.env.OWNER_PIN && !savedRaw) {
+    const e = new Error('The owner PIN is not set yet. Open the private owner setup link first.');
     e.status = 503; throw e;
   }
   const failKey = `${PREFIX}:pinfail`;
   const fails = Number(await r.get(failKey)) || 0;
   if (fails >= 10) { const e = new Error('Too many wrong PIN tries. Please wait an hour.'); e.status = 429; throw e; }
-  if (!pinMatches(req.headers['x-owner-pin'])) {
+  if (!pinMatches(req.headers['x-owner-pin'], savedRaw && JSON.parse(savedRaw))) {
     await r.incr(failKey);
     await r.expire(failKey, 3600);
     const e = new Error('Wrong owner PIN'); e.status = 401; throw e;
@@ -164,4 +180,4 @@ function handle(fn) {
   };
 }
 
-module.exports = { TASKS, tasksForDate, TZ, RESET, getRedis, todayIST, calendarDateIST, addDays, timeIST, isDate, key, requireOwner, DAYS_KEY, NOTES_KEY, findTask, ensureDay, log, parseHash, send, handle };
+module.exports = { PREFIX, OWNER_KEY, hashPin, KEEP_DAYS, oldestKept, TASKS, tasksForDate, TZ, RESET, getRedis, todayIST, calendarDateIST, addDays, timeIST, isDate, key, requireOwner, DAYS_KEY, NOTES_KEY, findTask, ensureDay, log, parseHash, send, handle };

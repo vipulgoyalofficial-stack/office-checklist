@@ -2,7 +2,7 @@
 // The page always loads fresh from the internet; a saved copy is used only
 // when there is no connection, so it still opens. Ticks and photos (/api/)
 // are never saved here: they always go to the server.
-const CACHE = 'checklist-v3';
+const CACHE = 'checklist-v4';
 const SHELL = ['/', '/manifest.webmanifest', '/icons/icon-192.png', '/icons/icon-512.png', '/icons/icon-maskable-512.png', '/icons/logo-white-96.png'];
 
 self.addEventListener('install', (e) => {
@@ -31,6 +31,16 @@ self.addEventListener('fetch', (e) => {
       })
       .catch(() => caches.match(e.request.mode === 'navigate' ? '/' : e.request))
   );
+});
+
+// An alert from the server (late tasks, owner's rating, new note). Works with the app closed.
+self.addEventListener('push', (e) => {
+  let m = {};
+  try { m = e.data.json(); } catch { /* show the default text */ }
+  e.waitUntil(self.registration.showNotification(m.title || 'WorkBae checklist', {
+    body: m.body || '', tag: m.tag || 'checklist', renotify: true, requireInteraction: true,
+    vibrate: [300, 150, 300, 150, 600], icon: '/icons/icon-192.png', badge: '/icons/icon-192.png',
+  }));
 });
 
 // Tapping a late-task notification opens the checklist.

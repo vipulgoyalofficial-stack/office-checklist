@@ -1,6 +1,9 @@
 {
   "office": "WorkBae Coworking, Jaipur",
   "resetAt": "06:00",
+  "keepDays": 7,
+  "deleteOldDays": false,
+  "noAlertsOn": ["sun"],
   "sections": [
     {
       "id": "arrival",
@@ -33,7 +36,7 @@
         { "id": "m-planters", "title": "All planters checked", "hint": "Water if dry, wipe the dust off leaves and pots, remove dry leaves. They should look green and fresh", "photo": true },
         { "id": "m-pantry", "title": "Pantry cleaned (1 of 3)", "hint": "Tea glasses and cups washed, counter wiped, tea and coffee supplies checked", "photo": true },
         { "id": "m-coffee-beans", "title": "Coffee beans stock updated", "hint": "Monday and Thursday: refill the coffee machine and check stock. If beans will not last 4 days, tell the owner to reorder", "onlyOn": { "weekdays": ["mon", "thu"] } },
-        { "id": "m-washroom", "title": "Washrooms cleaned (1 of 3)", "hint": "Floor and basin cleaned, tissue paper and napkins refilled" }
+        { "id": "m-washroom", "title": "Washrooms cleaned (1 of 3)", "hint": "Floor and basin cleaned, tissue paper and napkins refilled", "photo": true }
       ]
     },
     {
@@ -114,7 +117,7 @@
       "due": "14:00",
       "tasks": [
         { "id": "a-pantry", "title": "Pantry cleaned (2 of 3)", "hint": "Tea glasses and cups washed, counter wiped", "photo": true },
-        { "id": "a-washroom", "title": "Washrooms cleaned (2 of 3)", "hint": "Floor and basin cleaned, tissue paper and napkins refilled" }
+        { "id": "a-washroom", "title": "Washrooms cleaned (2 of 3)", "hint": "Floor and basin cleaned, tissue paper and napkins refilled", "photo": true }
       ]
     },
     {
@@ -133,7 +136,7 @@
         { "id": "e-outside", "title": "Outside area cleaned (2 of 2)", "hint": "Pick up cigarette butts and litter, sweep the entrance and outside area", "photo": true },
         { "id": "e-stairs", "title": "Stairs swept (2 of 2)", "hint": "All stairs from the entrance up", "photo": true },
         { "id": "e-pantry", "title": "Pantry cleaned (3 of 3)", "hint": "Tea glasses and cups washed, counter wiped, sink cleaned", "photo": true },
-        { "id": "e-washroom", "title": "Washrooms cleaned (3 of 3)", "hint": "Floor and basin cleaned, tissue paper and napkins refilled" }
+        { "id": "e-washroom", "title": "Washrooms cleaned (3 of 3)", "hint": "Floor and basin cleaned, tissue paper and napkins refilled", "photo": true }
       ]
     },
     {

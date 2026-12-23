@@ -3,7 +3,7 @@
 // GET /api/status?date=YYYY-MM-DD -> any day
 // Add &format=json for JSON instead of plain text.
 // Made to be read by a person or by an assistant that sends reminders.
-const { tasksForDate, getRedis, todayIST, calendarDateIST, addDays, isDate, key, parseHash, timeIST, send, handle, TZ } = require('./_lib');
+const { KEEP_DAYS, oldestKept, tasksForDate, getRedis, todayIST, calendarDateIST, addDays, isDate, key, parseHash, timeIST, send, handle, TZ } = require('./_lib');
 
 const RATING_TEXT = { good: '😊 Good', average: '😐 Average', bad: '😞 Bad' };
 
@@ -17,6 +17,7 @@ module.exports = handle(async (req, res) => {
   const q = req.query || {};
   const today = todayIST();
   const date = q.date === 'yesterday' ? addDays(today, -1) : isDate(q.date) ? q.date : today;
+  if (date < oldestKept(today)) return send(res, 400, { error: `History is kept for ${KEEP_DAYS} days only` });
   const r = getRedis();
   const [snap, statusRaw, photosRaw, ratingRaw] = await r
     .pipeline()

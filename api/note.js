@@ -4,10 +4,10 @@
 //   { action: 'delete', id }                         owner: remove a note
 //   { action: 'done', id }                           staff: mark a note done
 //   { action: 'photo', id, photo }                   staff: add a photo to a note (also marks it done)
-// The owner PIN is sent in the "x-owner-pin" header and checked against the
-// OWNER_PIN environment variable set in Vercel.
+// The owner PIN is sent in the "x-owner-pin" header (see _lib.js).
 const crypto = require('crypto');
 const { put } = require('@vercel/blob');
+const { notify } = require('./_push');
 const { getRedis, todayIST, ensureDay, log, send, handle, NOTES_KEY, requireOwner } = require('./_lib');
 
 const MAX_PHOTO = 3 * 1024 * 1024;
@@ -47,7 +47,8 @@ module.exports = handle(async (req, res) => {
       const note = { id, at, date, text, photo, done: false, staffPhotos: [] };
       await ensureDay(r, date);
       await r.hset(NOTES_KEY, { [id]: JSON.stringify(note) });
-      await log(r, date, { at, action: 'note', title: text || 'Photo note' });
+      await log(r, date, { at, action: 'note', title: text || 'Photo note', url: photo || undefined });
+      await notify(r, { title: '📌 New note from the owner', body: text.slice(0, 300) || 'Photo note', tag: 'note-' + id }, (p) => !p.owner);
       return send(res, 200, { ok: true, note });
     }
     case 'delete': {

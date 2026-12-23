@@ -1,0 +1,15 @@
+# Checks for late tasks every 15 minutes in office hours (about 8 am to 6 pm
+# India time, Monday to Saturday), so phones get an alert even when nobody has
+# the app open. GitHub sometimes starts these a few minutes late.
+name: Late-task alerts
+on:
+  schedule:
+    - cron: '3,18,33,48 2-12 * * 1-6'
+  workflow_dispatch:
+permissions: {}
+jobs:
+  remind:
+    runs-on: ubuntu-latest
+    timeout-minutes: 2
+    steps:
+      - run: curl -fsS --max-time 40 --retry 2 https://workbae-checklist.vercel.app/api/remind

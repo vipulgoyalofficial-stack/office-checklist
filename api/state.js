@@ -1,13 +1,16 @@
 // GET /api/state?date=YYYY-MM-DD  -> everything needed to draw one day.
-const { tasksForDate, RESET, getRedis, todayIST, calendarDateIST, isDate, key, NOTES_KEY, parseHash, send, handle } = require('./_lib');
+const { alertLate } = require('./_push');
+const { cleanup, CLEANED_KEY } = require('./_cleanup');
+const { KEEP_DAYS, oldestKept, tasksForDate, RESET, getRedis, todayIST, calendarDateIST, isDate, key, NOTES_KEY, parseHash, send, handle } = require('./_lib');
 
 module.exports = handle(async (req, res) => {
   const today = todayIST();
   const q = req.query || {};
   const date = isDate(q.date) ? q.date : today;
+  if (date < oldestKept(today)) return send(res, 400, { error: `History is kept for ${KEEP_DAYS} days only` });
   const r = getRedis();
 
-  const [snap, status, photos, log, notesRaw, ratingRaw] = await r
+  const [snap, status, photos, log, notesRaw, ratingRaw, lateRaw, cleaned] = await r
     .pipeline()
     .get(key(date, 'tasks'))
     .hgetall(key(date, 'status'))
@@ -15,6 +18,8 @@ module.exports = handle(async (req, res) => {
     .lrange(key(date, 'log'), 0, -1)
     .hgetall(NOTES_KEY)
     .get(key(date, 'rating'))
+    .hgetall(key(date, 'late'))
+    .get(CLEANED_KEY)
     .exec();
 
   // Owner notes: today shows every open note plus those finished today;
@@ -28,11 +33,20 @@ module.exports = handle(async (req, res) => {
     try { tasks = JSON.parse(snap); } catch { /* fall back to current list */ }
   }
 
+  // An open phone also triggers the late alert and the daily tidy-up.
+  if (date === today) {
+    try {
+      await alertLate(r, { status: parseHash(status), alerted: parseHash(lateRaw) });
+      if (cleaned !== today) await cleanup(r);
+    } catch (e) { console.error('background work', e); }
+  }
+
   send(res, 200, {
     date,
     today,
     calendarToday: calendarDateIST(),
     resetAt: RESET,
+    oldest: oldestKept(today),
     serverTime: Date.now(),
     tasks,
     status: parseHash(status),

@@ -16,25 +16,33 @@ Open the link on any phone: no sign-in, no app.
 - `/api/status?date=yesterday`: the previous day (e.g. for an 8:30 am reminder)
 - `/api/status?date=2026-12-15`: any day. Add `&format=json` for JSON.
 
-## Late-task reminders on the phone
+## History
 
-On the staff phone, open the app and tap **Turn on** in the 🔔 box, then **Allow**. When a group of tasks passes its time with something not done, the phone shows a notification (once per group per day, never between midnight and 6 am).
-The app checks every minute while it is open or in the background, so keep it open in the background (do not swipe it away). It cannot check when the app is fully closed.
+History keeps today and the last 7 days (`"keepDays"` in `tasks.json`). With `"deleteOldDays": true`, older days are deleted for good once a day: ticks, log, rating and photos. Open owner notes are kept. Deleted days cannot be brought back.
+
+## Alerts on the phone
+
+On each phone (staff and owners), open the app, tap **Turn on** in the 🔔 box, then **Allow**. A test alert arrives straight away. Alerts come even when the app is closed:
+
+- when a group of tasks passes its time with something not done (once per group per day; not on the days in `"noAlertsOn"`),
+- when the owner rates the day or writes a note (staff phones only).
+
+The server sends the alert when any phone has the app open, or at the 15-minute check in `.github/workflows/remind.yml` (GitHub can start it some minutes late). The sound is the phone's own notification sound.
 
 - **Android:** Chrome → ⋮ menu → **Add to Home screen** (or **Install app**), open it from the home screen, tap **Turn on**, **Allow**.
-- **iPhone (iOS 16.4 or newer):** open the page in Safari → **Share** → **Add to Home Screen** → **Add**. Open **Checklist** from the Home Screen, tap **Turn on**, **Allow**. (iPhone allows notifications only from the Home Screen app.)
+- **iPhone (iOS 16.4 or newer):** Safari → **Share** → **Add to Home Screen** → **Add**. Open **Checklist** from the Home Screen, tap **Turn on**, **Allow**.
 
-## Owner rating
+## Owner login and rating
 
-At the end of the page the owner (logged in with the owner PIN) taps 😊 Good, 😐 Average or 😞 Bad for the day. The staff sees it there; tap the chosen one again to remove it. It also works on past days in History.
+Tap **👤 Owner** at the top and enter the PIN (it is remembered on that phone). Then tap 😊 Good, 😐 Average or 😞 Bad. The staff sees it at the top of the list and gets an alert. Tap the chosen one again to remove it. It also works on past days in History.
+
+The PIN is chosen once with the private setup link; only a scrambled copy is saved. An `OWNER_PIN` environment variable in Vercel, if set, is used instead.
 
 ## Owner notes
 
-Owners tap **Owner login** at the bottom of the page and enter the owner PIN once (it is remembered on that phone).
-They then get a **Note for staff** box: a message and an optional photo. The note shows in yellow at the top of the staff list
+In owner mode there is a **Note for staff** box: a message and an optional photo. The note shows in yellow at the top of the staff list
 until the staff taps **Mark done** or sends a photo back. Done notes turn green and stay visible for that day; History shows them too.
 
-The PIN is the `OWNER_PIN` environment variable in Vercel (Settings → Environment Variables). After changing it, redeploy.
 After 10 wrong tries in an hour, owner login is blocked for that hour.
 
 ## Changing the tasks
@@ -53,7 +61,7 @@ Vercel redeploys by itself in about a minute.
 ## How it is built
 
 - `public/index.html`: the whole page (plain HTML + JavaScript).
-- `api/*.js`: small Vercel functions: `state` (read a day), `tick`, `photo`, `days`, `note`, `rating`, `status`.
+- `api/*.js`: small Vercel functions: `state` (read a day), `tick`, `photo`, `days`, `note`, `rating`, `status`, `owner` (PIN setup), `push` and `remind` (alerts).
 - Data: Upstash Redis (via Vercel Marketplace). Photos: Vercel Blob.
 
 Needs these environment variables (Vercel adds them when you connect the stores):

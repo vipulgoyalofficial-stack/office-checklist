@@ -30,7 +30,8 @@
   .blogo { width: 36px; height: 36px; flex: none; }
   .office { font-size: 13px; opacity: .8; letter-spacing: .02em; }
   h1 { font-size: 20px; margin: 2px 0 0; font-weight: 650; }
-  .refresh { background: rgba(255,255,255,.14); color: #fff; border: 0; border-radius: 999px; padding: 8px 12px; font-size: 14px; }
+  .hbtns { display: flex; gap: 8px; flex: none; }
+  .refresh { min-height: 40px; min-width: 40px; background: rgba(255,255,255,.14); color: #fff; border: 0; border-radius: 999px; padding: 8px 12px; font-size: 14px; }
   .progress { margin-top: 12px; display: flex; align-items: center; gap: 10px; font-size: 14px; }
   .bar { flex: 1; height: 8px; background: rgba(255,255,255,.2); border-radius: 99px; overflow: hidden; }
   .bar > i { display: block; height: 100%; width: 0; background: #7ee2a8; transition: width .3s; }
@@ -109,10 +110,12 @@
   .compose { background: var(--card); border: 1.5px solid var(--brand); border-radius: var(--radius); margin-top: 14px; padding: 12px 14px; }
   .compose h3 { margin: 0 0 8px; font-size: 15px; }
   .compose textarea, .ownerform input { font: inherit; width: 100%; border: 1px solid var(--line); border-radius: 10px; padding: 10px; }
+  .ownerform input { margin: 4px 0 10px; }
+  .ownerform p { margin: 0 0 10px; }
   .compose textarea { min-height: 80px; resize: vertical; }
   .compose .row, .ownerform .row { display: flex; gap: 8px; margin-top: 8px; align-items: center; flex-wrap: wrap; }
   .compose .prev { width: 64px; height: 64px; border-radius: 8px; object-fit: cover; }
-  .ownerbar { text-align: center; margin-top: 22px; font-size: 13px; color: var(--muted); }
+  .ownerbar { text-align: center; margin-top: 10px; font-size: 13px; color: var(--muted); }
   .ownerbar button { background: none; border: 0; color: var(--muted); text-decoration: underline; font-size: 13px; padding: 8px; }
   .numrow { display: flex; gap: 8px; margin-top: 8px; align-items: center; }
   .numrow input { font: inherit; font-size: 18px; width: 96px; padding: 8px 10px; border: 1.5px solid var(--line); border-radius: 10px; }
@@ -144,7 +147,7 @@
         <h1 id="heading">Today's checklist</h1>
         </div>
       </div>
-      <button class="refresh" id="refreshBtn" aria-label="Refresh">↻ Refresh</button>
+      <div class="hbtns"><button class="refresh" id="ownerIn">👤 Owner</button><button class="refresh" id="refreshBtn" aria-label="Refresh">↻</button></div>
     </div>
     <div class="progress"><div class="bar"><i id="barFill"></i></div><span id="count">–</span></div>
     <div class="tabs">
@@ -156,12 +159,14 @@
 
 <main class="wrap">
   <div id="historyPick" class="hist" hidden>
-    <label for="dateInput">Pick a date</label>
+    <label for="dateInput">Pick a date (last 7 days)</label>
     <input type="date" id="dateInput">
     <div class="chips" id="chips"></div>
   </div>
   <div class="meta"><span id="dateLabel"></span><span id="updated"></span></div>
   <div id="banner" class="banner" hidden></div>
+  <div id="ownerBar"></div>
+  <div id="rating" class="rating" hidden></div>
   <div id="compose" class="compose" hidden>
     <h3>📝 Note for staff</h3>
     <textarea id="noteText" maxlength="1000" placeholder="e.g. Subhashji, the washroom was dirty. Please get it cleaned."></textarea>
@@ -176,12 +181,11 @@
   <div id="notes"></div>
   <div id="alerts" class="alerts" hidden></div>
   <div id="list"><div class="empty">Loading…</div></div>
-  <div id="rating" class="rating" hidden></div>
   <details class="log" id="logBox">
     <summary>Activity log (<span id="logCount">0</span>)</summary>
     <div id="logList"></div>
   </details>
-  <div class="ownerbar" id="ownerBar"></div>
+  <div class="ownerbar" id="alertInfo" hidden>🔔 Alerts are on for this phone · <button id="alertTest">Send a test</button></div>
 </main>
 
 <div class="viewer" id="viewer"><button id="viewerClose" aria-label="Close">✕</button><img id="viewerImg" alt=""><div class="cap" id="viewerCap"></div></div>
@@ -296,7 +300,6 @@ function render() {
   renderNotes(editable);
   renderRating();
   renderAlerts(editable);
-  if (editable && !early && !overnight) checkOverdue(s, nowMin);   // no reminders between midnight and the new list
   $('count').textContent = `${done} of ${total} done`;
   $('barFill').style.width = total ? (done / total * 100) + '%' : '0';
 
@@ -332,35 +335,57 @@ function renderNotes(editable) {
   }).join('');
 }
 
+let ownerForm = '';            // '' | 'login' | 'setup'
+let setupCode = '';            // from the private owner setup link
+if (location.hash.startsWith('#owner-setup=')) {
+  setupCode = location.hash.slice('#owner-setup='.length);
+  ownerForm = 'setup';
+  history.replaceState(null, '', location.pathname);
+}
+const pinField = (id, label, auto) => `<label for="${id}"><b>${label}</b></label><input id="${id}" type="password" inputmode="numeric" maxlength="12" autocomplete="${auto}">`;
+
 function renderOwner() {
   const on = !!ownerPin;
   $('compose').hidden = !(on && mode === 'today');
-  $('ownerBar').innerHTML = on
-    ? `Owner mode is on · <button id="ownerOut">Log out</button>`
-    : `<button id="ownerIn">Owner login</button><div id="ownerForm"></div>`;
+  $('ownerIn').hidden = on;
+  $('ownerBar').innerHTML = on ? `<div class="ownerbar">👤 Owner mode is on · <button id="ownerOut">Log out</button></div>`
+    : ownerForm === 'setup' ? `<form class="ownerform" id="setupForm"><p><b>Welcome, owner.</b> Choose a PIN of 6 to 12 numbers. Share it only with your co-founder.</p>
+        ${pinField('pin1', 'New PIN', 'new-password')}${pinField('pin2', 'Same PIN again', 'new-password')}
+        <div class="row"><button class="btn main">Save PIN</button></div></form>`
+    : ownerForm === 'login' ? `<form class="ownerform" id="loginForm">${pinField('pinInput', 'Owner PIN', 'current-password')}
+        <div class="row"><button class="btn main">Log in</button><button type="button" class="btn ghost" id="ownerCancel">Cancel</button></div></form>` : '';
 }
 
-$('ownerBar').addEventListener('click', async (e) => {
-  if (e.target.id === 'ownerOut') { ownerPin = ''; localStorage.removeItem('ownerPin'); renderOwner(); if (state) render(); return; }
-  if (e.target.id === 'ownerIn') {
-    $('ownerForm').innerHTML = `<div class="ownerform"><label for="pinInput"><b>Owner PIN</b></label>
-      <div class="row"><input id="pinInput" type="password" inputmode="numeric" autocomplete="current-password" style="flex:1">
-      <button class="btn main" id="pinGo">Log in</button></div></div>`;
-    $('pinInput').focus();
-    return;
-  }
-  if (e.target.id === 'pinGo') {
-    const pin = $('pinInput').value.trim();
-    if (!pin) return;
-    e.target.disabled = true;
-    try {
-      await api('/api/note', { method: 'POST', headers: { 'Content-Type': 'application/json', 'x-owner-pin': pin }, body: JSON.stringify({ action: 'check' }) });
-      ownerPin = pin; localStorage.setItem('ownerPin', pin);
-      toast('Owner mode on');
-      renderOwner(); if (state) render();
-      window.scrollTo({ top: 0, behavior: 'smooth' });
-    } catch (err) { toast(err.message); e.target.disabled = false; }
-  }
+function ownerLoggedIn(pin, msg) {
+  ownerPin = pin; localStorage.setItem('ownerPin', pin); ownerForm = '';
+  toast(msg);
+  renderOwner(); if (state) render();
+  syncAlerts();
+  window.scrollTo({ top: 0, behavior: 'smooth' });
+}
+$('ownerIn').onclick = () => {
+  ownerForm = ownerForm === 'login' ? '' : 'login';
+  renderOwner(); window.scrollTo({ top: 0 });
+  if (ownerForm) $('pinInput').focus();
+};
+$('ownerBar').addEventListener('click', (e) => {
+  if (e.target.id === 'ownerCancel') { ownerForm = ''; renderOwner(); }
+  if (e.target.id === 'ownerOut') { ownerPin = ''; localStorage.removeItem('ownerPin'); renderOwner(); if (state) render(); syncAlerts(); }
+});
+$('ownerBar').addEventListener('submit', async (e) => {
+  e.preventDefault();
+  const btn = e.target.querySelector('.btn.main');
+  const setup = e.target.id === 'setupForm';
+  const pin = $(setup ? 'pin1' : 'pinInput').value.trim();
+  if (setup && !/^\d{6,12}$/.test(pin)) { toast('The PIN must be 6 to 12 numbers'); return; }
+  if (setup && pin !== $('pin2').value.trim()) { toast('The two PINs are not the same'); return; }
+  if (!pin) return;
+  btn.disabled = true;
+  try {
+    if (setup) await api('/api/owner', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ code: setupCode, pin }) });
+    else await api('/api/note', { method: 'POST', headers: { 'Content-Type': 'application/json', 'x-owner-pin': pin }, body: JSON.stringify({ action: 'check' }) });
+    ownerLoggedIn(pin, setup ? 'PIN saved ✓ Owner mode on' : 'Owner mode on');
+  } catch (err) { toast(err.message); btn.disabled = false; }
 });
 
 $('notePhoto').addEventListener('change', async () => {
@@ -478,12 +503,13 @@ function renderRating() {
   const s = state, box = $('rating');
   if (!s) { box.hidden = true; return; }
   const cur = s.rating && RATINGS.find(x => x[0] === s.rating.value);
+  if (!cur && !ownerPin) { box.hidden = true; return; }   // staff sees the card once the owner has rated
   const shown = cur
-    ? `<div class="big">${cur[1]}</div><div class="lbl ${cur[0]}">${cur[2]}</div><div class="sub">Given by the owner at ${fmtTime(s.rating.at)}</div>`
-    : `<div class="sub">${ownerPin ? 'Not rated yet. Tap one:' : 'The owner has not rated this day yet.'}</div>`;
+    ? `<div class="big">${cur[1]}</div><div class="lbl ${cur[0]}">${cur[2]}</div><div class="sub">The owner checked this at ${fmtTime(s.rating.at)}</div>`
+    : `<div class="sub">Tap one. Your staff will see it.</div>`;
   const btns = ownerPin && !busy.has('rating')
     ? `<div class="rbtns">${RATINGS.map(r => `<button data-rate="${r[0]}" class="${cur && cur[0] === r[0] ? 'on' : ''}"><span>${r[1]}</span>${r[2]}</button>`).join('')}</div>` : '';
-  box.innerHTML = `<h3>Owner's rating for the day</h3>${shown}${btns}`;
+  box.innerHTML = `<h3>${cur ? "Owner's rating for the day" : s.date === s.today ? 'How was the work today?' : 'How was the work this day?'}</h3>${shown}${btns}`;
   box.hidden = false;
 }
 $('rating').addEventListener('click', async (e) => {
@@ -495,66 +521,71 @@ $('rating').addEventListener('click', async (e) => {
     const r = await api('/api/rating', { method: 'POST', headers: { 'Content-Type': 'application/json', 'x-owner-pin': ownerPin }, body: JSON.stringify({ date: state.date, rating: value }) });
     state.rating = r.rating;
     toast(value ? 'Rating saved ✓' : 'Rating removed');
-  } catch (err) { toast(err.message); }
-  finally { busy.delete('rating'); gen++; renderRating(); load(); }
+  } catch (err) {
+    toast(err.message);
+    if (/PIN/.test(err.message)) { ownerPin = ''; localStorage.removeItem('ownerPin'); renderOwner(); }
+  } finally { busy.delete('rating'); gen++; renderRating(); load(); }
 });
 
-// ---- phone notifications when a group of tasks is late ----
-// While the app is open (or in the background on the phone), it checks every
-// minute. When a group passes its time with tasks still not done, the phone
-// shows a notification, once per group per day.
-const canNotify = 'Notification' in window && 'serviceWorker' in navigator;
+// ---- phone alerts (late tasks, owner's rating, new note) ----
+// The server sends them, so they arrive even when the app is closed.
+const canNotify = 'Notification' in window && 'serviceWorker' in navigator && 'PushManager' in window;
+let alertsOn = false;
 const isIOS = /iphone|ipad|ipod/i.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
 const isInstalled = window.matchMedia('(display-mode: standalone)').matches || navigator.standalone === true;
 function renderAlerts(editable) {
   const box = $('alerts');
-  if (!editable || ownerPin || localStorage.getItem('alertsHidden')) { box.hidden = true; return; }
+  if (!editable || localStorage.getItem('alertsHiddenV2')) { box.hidden = true; return; }
   let html = '';
-  if (canNotify && Notification.permission === 'granted') { box.hidden = true; return; }
+  if (alertsOn) { box.hidden = true; return; }
   if (canNotify && Notification.permission === 'denied') {
-    html = `<div>🔕 Reminders are blocked on this phone. To allow them: open the phone's <b>Settings → Apps → Chrome</b> (or the Checklist app) <b>→ Notifications</b> and turn them on.</div>`;
+    html = `<div>🔕 Alerts are blocked on this phone. To allow them: open the phone's <b>Settings → Apps → Chrome</b> (or the Checklist app) <b>→ Notifications</b> and turn them on.</div>`;
   } else if (canNotify) {
-    html = `<div class="row"><span>🔔 Get a reminder on this phone when a task is late</span><button class="btn main" id="alertsOn">Turn on</button></div>`;
+    html = `<div class="row"><span>🔔 Get an alert on this phone when a task is late, even when the app is closed</span><button class="btn main" id="alertsOn">Turn on</button></div>`;
   } else if (isIOS && !isInstalled) {
-    html = `<div>🔔 To get late-task reminders on iPhone, first add this app to the Home Screen:</div>
+    html = `<div>🔔 To get late-task alerts on iPhone, first add this app to the Home Screen:</div>
       <ol><li>Open this page in <b>Safari</b></li><li>Tap the <b>Share</b> button (square with arrow)</li><li>Tap <b>Add to Home Screen</b>, then <b>Add</b></li><li>Open <b>Checklist</b> from the Home Screen and tap <b>Turn on</b> here</li></ol>`;
   } else { box.hidden = true; return; }
   box.innerHTML = html + `<div style="text-align:right"><button class="btn del" id="alertsHide" style="color:var(--muted)">Hide</button></div>`;
   box.hidden = false;
 }
 $('alerts').addEventListener('click', async (e) => {
-  if (e.target.id === 'alertsHide') { localStorage.setItem('alertsHidden', '1'); $('alerts').hidden = true; return; }
+  if (e.target.id === 'alertsHide') { localStorage.setItem('alertsHiddenV2', '1'); $('alerts').hidden = true; return; }
   if (e.target.id !== 'alertsOn') return;
+  e.target.disabled = true;
   try {
-    const p = await Notification.requestPermission();
-    if (p === 'granted') {
-      const reg = await navigator.serviceWorker.ready;
-      reg.showNotification('Reminders are on ✓', { body: 'You will get a message here when a task is late.', icon: '/icons/icon-192.png', tag: 'alerts-on' });
+    if (await Notification.requestPermission() === 'granted') {
+      const sub = await syncAlerts(true);
+      await pushCall('test', sub);
+      toast('Alerts are on ✓');
     }
-  } catch (err) { toast(err.message); }
+  } catch (err) { toast('Alerts not turned on: ' + err.message); }
   if (state) render();
 });
-async function checkOverdue(s, nowMin) {
-  if (!canNotify || Notification.permission !== 'granted' || ownerPin) return;
-  const late = [];
-  for (const sec of s.tasks.sections) {
-    if (!sec.due) continue;
-    const [h, m] = sec.due.split(':').map(Number);
-    if (nowMin <= h * 60 + m) continue;
-    const left = sec.tasks.filter(t => !(s.status[t.id] && s.status[t.id].done));
-    const k = `notified:${s.date}:${sec.id}`;
-    if (!left.length || localStorage.getItem(k)) continue;
-    late.push({ sec, left, k });
-  }
-  if (!late.length) return;
-  late.forEach(x => localStorage.setItem(x.k, '1'));
-  const title = late.length === 1 ? `⏰ Late: ${late[0].sec.title} (by ${dueLabel(late[0].sec.due)})` : `⏰ ${late.length} groups of tasks are late`;
-  const body = 'Still not done: ' + late.flatMap(x => x.left.map(t => t.title)).join(', ');
+const pushCall = (action, sub) => api('/api/push', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ action, sub, owner: !!ownerPin }) });
+
+// Tells the server about this phone. Runs at every start too, because phones change their address now and then.
+async function syncAlerts(asked) {
+  if (!canNotify || Notification.permission !== 'granted') return null;
   try {
     const reg = await navigator.serviceWorker.ready;
-    await reg.showNotification(title, { body, icon: '/icons/icon-192.png', badge: '/icons/icon-192.png', tag: 'late-' + s.date, renotify: true, requireInteraction: true });
-  } catch { late.forEach(x => localStorage.removeItem(x.k)); }
+    const { publicKey } = await api('/api/push');
+    const want = Uint8Array.from(atob(publicKey.replace(/-/g, '+').replace(/_/g, '/')), c => c.charCodeAt(0));
+    let sub = await reg.pushManager.getSubscription();
+    const have = sub && sub.options.applicationServerKey && new Uint8Array(sub.options.applicationServerKey);
+    if (have && (have.length !== want.length || have.some((x, i) => x !== want[i]))) { await sub.unsubscribe(); sub = null; }
+    if (!sub) sub = await reg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: want });
+    await pushCall('on', sub.toJSON());
+    alertsOn = true;
+    $('alertInfo').hidden = false;
+    if (state) render();
+    return sub.toJSON();
+  } catch (err) { if (asked) throw err; return null; }
 }
+$('alertTest').onclick = async () => {
+  try { const sub = await syncAlerts(true); if (!sub) throw new Error('Alerts are off on this phone'); await pushCall('test', sub); toast('Test alert sent'); }
+  catch (err) { toast(err.message); }
+};
 
 // ---- photos ----
 function shrink(file, max = 1280, quality = 0.8) {
@@ -617,10 +648,10 @@ async function setMode(m) {
       histDate = new Intl.DateTimeFormat('en-CA', { timeZone: TZ }).format(y);
     }
     $('dateInput').value = histDate;
-    $('dateInput').max = state ? state.today : '';
+    if (state) { $('dateInput').max = state.today; $('dateInput').min = state.oldest || ''; }
     loadDays();
   }
-  state = null; $('list').innerHTML = '<div class="empty">Loading…</div>'; $('notes').innerHTML = '';
+  state = null; $('rating').hidden = true; $('list').innerHTML = '<div class="empty">Loading…</div>'; $('notes').innerHTML = '';
   renderOwner();
   await load();
 }
@@ -638,8 +669,7 @@ $('refreshBtn').onclick = () => load();
 
 // ---- auto refresh: every 60 s, and when the tab is opened again ----
 setInterval(() => {
-  const remind = canNotify && Notification.permission === 'granted' && !ownerPin && mode === 'today';
-  if ((document.visibilityState === 'visible' || remind) && !busy.size) load();
+  if (document.visibilityState === 'visible' && !busy.size) load();
 }, 60000);
 document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') load(); });
 window.addEventListener('pageshow', (e) => { if (e.persisted) load(); });
@@ -650,7 +680,7 @@ load();
 
 // ---- install as a phone app ----
 if ('serviceWorker' in navigator) {
-  window.addEventListener('load', () => navigator.serviceWorker.register('/sw.js').catch(() => {}));
+  window.addEventListener('load', () => navigator.serviceWorker.register('/sw.js').then(() => syncAlerts()).catch(() => {}));
 }
 </script>
 </body>
