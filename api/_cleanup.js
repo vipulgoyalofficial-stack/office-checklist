@@ -1,10 +1,10 @@
-// Deletes days older than "keepDays" (ticks, log, rating and photos), once a day.
+// Deletes days older than "keepDays" (ticks, log, rating, voice message and photos), once a day.
 // Runs only when "deleteOldDays" is true in tasks.json. Deleted days cannot be brought back.
 const { del } = require('@vercel/blob');
 const { PREFIX, TASKS, DAYS_KEY, NOTES_KEY, todayIST, oldestKept, isDate, key, parseHash } = require('./_lib');
 
 const CLEANED_KEY = `${PREFIX}:cleaned`;
-const PARTS = ['tasks', 'status', 'photos', 'log', 'rating', 'late'];
+const PARTS = ['tasks', 'status', 'photos', 'log', 'rating', 'late', 'voice'];
 const DAYS_PER_RUN = 5;
 const isBlob = (u) => typeof u === 'string' && /^https:\/\/[a-z0-9.-]+\.blob\.vercel-storage\.com\//i.test(u);
 const notePhotos = (n) => [n.photo, ...(n.staffPhotos || []).map((p) => p.url)];
@@ -21,9 +21,10 @@ async function cleanup(r, enabled = TASKS.deleteOldDays === true) {
 
   const batch = old.slice(0, DAYS_PER_RUN);
   for (const d of batch) {
-    const [photos, log] = await r.pipeline().hgetall(key(d, 'photos')).lrange(key(d, 'log'), 0, -1).exec();
+    const [photos, log, voice] = await r.pipeline().hgetall(key(d, 'photos')).lrange(key(d, 'log'), 0, -1).get(key(d, 'voice')).exec();
     const urls = new Set(Object.values(parseHash(photos)).flat().map((p) => p && p.url));
     for (const l of log || []) { try { urls.add(JSON.parse(l).url); } catch { /* skip */ } }
+    try { if (voice) urls.add(JSON.parse(voice).url); } catch { /* skip */ }
     const gone = [...urls].filter((u) => isBlob(u) && !inUse.has(u));
     if (gone.length) await del(gone);            // photos first: if this fails, the day is kept and tried again
     await r.del(...PARTS.map((p) => key(d, p)));

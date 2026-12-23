@@ -18,7 +18,7 @@ Open the link on any phone: no sign-in, no app.
 
 ## History
 
-History keeps today and the last 7 days (`"keepDays"` in `tasks.json`). With `"deleteOldDays": true`, older days are deleted for good once a day: ticks, log, rating and photos. Open owner notes are kept. Deleted days cannot be brought back.
+History keeps today and the last 7 days (`"keepDays"` in `tasks.json`). With `"deleteOldDays": true`, older days are deleted for good once a day: ticks, log, rating, voice message and photos. Open owner notes are kept. Deleted days cannot be brought back.
 
 ## Alerts on the phone
 
@@ -37,6 +37,10 @@ The server sends the alert when any phone has the app open, or at the 15-minute 
 Tap **👤 Owner** at the top and enter the PIN (it is remembered on that phone). Then tap 😞 Bad, 😐 Average or 😊 Good. The staff sees it at the top of the list and gets an alert. Tap the chosen one again to remove it. It also works on past days in History.
 
 The PIN is chosen once with the private setup link; only a scrambled copy is saved. An `OWNER_PIN` environment variable in Vercel, if set, is used instead.
+
+## Voice message
+
+Under the rating, the owner can tap **Record voice message** (up to 2 minutes), listen to it, and send it. There is one per day; a new one replaces it. The staff gets an alert and a play button at the top of the list. It is deleted with the day after 7 days.
 
 ## Owner notes
 
@@ -61,7 +65,7 @@ Vercel redeploys by itself in about a minute.
 ## How it is built
 
 - `public/index.html`: the whole page (plain HTML + JavaScript).
-- `api/*.js`: small Vercel functions: `state` (read a day), `tick`, `photo`, `days`, `note`, `rating`, `status`, `owner` (PIN setup), `push` and `remind` (alerts).
+- `api/*.js`: small Vercel functions: `state` (read a day), `tick`, `photo`, `days`, `note`, `rating`, `voice`, `status`, `owner` (PIN setup), `push` and `remind` (alerts).
 - Data: Upstash Redis (via Vercel Marketplace). Photos: Vercel Blob.
 
 Needs these environment variables (Vercel adds them when you connect the stores):

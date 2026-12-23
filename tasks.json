@@ -2,7 +2,7 @@
   "office": "WorkBae Coworking, Jaipur",
   "resetAt": "06:00",
   "keepDays": 7,
-  "deleteOldDays": false,
+  "deleteOldDays": true,
   "noAlertsOn": ["sun"],
   "sections": [
     {

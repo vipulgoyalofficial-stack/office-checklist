@@ -126,6 +126,9 @@
   .rating .lbl { font-weight: 700; font-size: 17px; }
   .rating .lbl.good { color: var(--ok); } .rating .lbl.average { color: var(--warn); } .rating .lbl.bad { color: var(--late); }
   .rating .sub { color: var(--muted); font-size: 13px; margin-top: 2px; }
+  #voice audio { width: 100%; margin-top: 6px; }
+  #voice .vrow { display: flex; gap: 8px; justify-content: center; flex-wrap: wrap; margin-top: 8px; }
+  #voice .live { font-size: 24px; font-weight: 700; color: var(--late); }
   .rbtns { display: flex; gap: 8px; margin-top: 10px; }
   .rbtns button { flex: 1; border: 1.5px solid var(--line); background: #fff; border-radius: 12px; padding: 8px 4px; font-size: 14px; font-weight: 600; }
   .rbtns button span { display: block; font-size: 30px; }
@@ -167,6 +170,7 @@
   <div id="banner" class="banner" hidden></div>
   <div id="ownerBar"></div>
   <div id="rating" class="rating" hidden></div>
+  <div id="voice" class="rating" hidden></div>
   <div id="compose" class="compose" hidden>
     <h3>📝 Note for staff</h3>
     <textarea id="noteText" maxlength="1000" placeholder="e.g. Subhashji, the washroom was dirty. Please get it cleaned."></textarea>
@@ -299,11 +303,12 @@ function render() {
   $('list').innerHTML = html || '<div class="empty">No tasks.</div>';
   renderNotes(editable);
   renderRating();
+  renderVoice();
   renderAlerts(editable);
   $('count').textContent = `${done} of ${total} done`;
   $('barFill').style.width = total ? (done / total * 100) + '%' : '0';
 
-  const names = { tick: 'Ticked', untick: 'Unticked', photo: 'Photo added', note: 'Owner note', notedone: 'Note done', notephoto: 'Photo for note', notedelete: 'Note removed', rating: 'Owner rating' };
+  const names = { tick: 'Ticked', untick: 'Unticked', photo: 'Photo added', note: 'Owner note', notedone: 'Note done', notephoto: 'Photo for note', notedelete: 'Note removed', rating: 'Owner rating', voice: 'Owner voice message' };
   const log = [...s.log].reverse();
   $('logCount').textContent = log.length;
   $('logList').innerHTML = log.length ? log.map(l =>
@@ -370,7 +375,7 @@ $('ownerIn').onclick = () => {
 };
 $('ownerBar').addEventListener('click', (e) => {
   if (e.target.id === 'ownerCancel') { ownerForm = ''; renderOwner(); }
-  if (e.target.id === 'ownerOut') { ownerPin = ''; localStorage.removeItem('ownerPin'); renderOwner(); if (state) render(); syncAlerts(); }
+  if (e.target.id === 'ownerOut') { dropRecording(); ownerPin = ''; localStorage.removeItem('ownerPin'); renderOwner(); if (state) render(); syncAlerts(); }
 });
 $('ownerBar').addEventListener('submit', async (e) => {
   e.preventDefault();
@@ -527,6 +532,81 @@ $('rating').addEventListener('click', async (e) => {
   } finally { busy.delete('rating'); gen++; renderRating(); load(); }
 });
 
+// ---- owner's voice message about the day ----
+const MAX_SECS = 120;
+let rec = null;            // recording in progress: { recorder, stream, chunks, started, timer }
+let clip = null;           // recorded, not sent yet: { blob, url, secs }
+let voiceSending = false;
+const canRecord = !!(navigator.mediaDevices && navigator.mediaDevices.getUserMedia && window.MediaRecorder);
+const mmss = (s) => `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`;
+
+function renderVoice() {
+  const box = $('voice'), v = state && state.voice;
+  if (!state || (!v && !ownerPin)) { box.hidden = true; box.dataset.html = ''; box.innerHTML = ''; return; }
+  let html = `<h3>🎤 ${ownerPin ? 'Voice message for staff' : 'Voice message from the owner'}</h3>`;
+  if (rec) html += `<div class="live">● <span id="recTime">0:00</span></div><div class="sub">Recording… up to ${MAX_SECS / 60} minutes</div>
+    <div class="vrow"><button class="btn go" data-voice="stop">■ Stop</button><button class="btn ghost" data-voice="cancel">Cancel</button></div>`;
+  else if (clip) html += `<div class="sub">Listen first, then send (${mmss(clip.secs)})</div><audio controls src="${clip.url}"></audio>
+    <div class="vrow"><button class="btn main" data-voice="send" ${voiceSending ? 'disabled' : ''}>${voiceSending ? 'Sending…' : 'Send to staff'}</button><button class="btn ghost" data-voice="record" ${voiceSending ? 'disabled' : ''}>Record again</button><button class="btn ghost" data-voice="cancel" ${voiceSending ? 'disabled' : ''}>Cancel</button></div>`;
+  else {
+    if (v) html += `<audio controls preload="metadata" src="${esc(v.url)}"></audio><div class="sub">${mmss(v.secs)} · sent at ${fmtTime(v.at)}</div>`;
+    if (ownerPin) html += canRecord
+      ? `<div class="vrow"><button class="btn main" data-voice="record">🎤 ${v ? 'Record a new one' : 'Record voice message'}</button>${v ? '<button class="btn del" data-voice="remove">Delete</button>' : ''}</div>`
+      : `<div class="sub">This browser cannot record. Open the app in Chrome or Safari.</div>`;
+  }
+  // Redraw only on a real change, so the minute refresh never stops a message that is playing.
+  if (box.dataset.html !== html) { box.dataset.html = html; box.innerHTML = html; }
+  box.hidden = false;
+}
+
+function dropRecording() {
+  if (rec) { clearInterval(rec.timer); rec.recorder.onstop = null; if (rec.recorder.state !== 'inactive') rec.recorder.stop(); rec.stream.getTracks().forEach(t => t.stop()); rec = null; }
+  if (clip) { URL.revokeObjectURL(clip.url); clip = null; }
+}
+
+async function startRecording() {
+  dropRecording();
+  let stream;
+  try { stream = await navigator.mediaDevices.getUserMedia({ audio: true }); }
+  catch (err) { throw new Error(err.name === 'NotAllowedError' ? 'Please allow the microphone for this app, then try again' : 'The microphone could not be used'); }
+  // MP4 first: it plays on both iPhone and Android.
+  const type = ['audio/mp4;codecs=mp4a.40.2', 'audio/mp4', 'audio/webm;codecs=opus', 'audio/webm'].find(t => MediaRecorder.isTypeSupported(t));
+  const recorder = new MediaRecorder(stream, { ...(type ? { mimeType: type } : {}), audioBitsPerSecond: 48000 });
+  const me = rec = { recorder, stream, chunks: [], started: Date.now() };
+  const secs = () => Math.min(MAX_SECS, Math.round((Date.now() - me.started) / 1000));
+  recorder.ondataavailable = (e) => { if (e.data.size) me.chunks.push(e.data); };
+  recorder.onstop = () => {
+    clearInterval(me.timer); stream.getTracks().forEach(t => t.stop()); rec = null;
+    const blob = new Blob(me.chunks, { type: recorder.mimeType });
+    if (blob.size) clip = { blob, url: URL.createObjectURL(blob), secs: Math.max(1, secs()) };
+    else toast('Nothing was recorded. Please try again.');
+    renderVoice();
+  };
+  recorder.start();
+  me.timer = setInterval(() => { if ($('recTime')) $('recTime').textContent = mmss(secs()); if (secs() >= MAX_SECS && recorder.state !== 'inactive') recorder.stop(); }, 250);
+}
+
+$('voice').addEventListener('click', async (e) => {
+  const b = e.target.closest('[data-voice]');
+  if (!b || !ownerPin || !state || voiceSending) return;
+  const what = b.dataset.voice;
+  if (what === 'stop') { if (rec && rec.recorder.state !== 'inactive') rec.recorder.stop(); return; }
+  if (what === 'cancel') { dropRecording(); renderVoice(); return; }
+  if (what === 'remove' && !confirm('Delete this voice message?')) return;
+  b.disabled = true;
+  try {
+    if (what === 'record') { await startRecording(); return; }
+    const body = { date: state.date };
+    if (what === 'remove') body.remove = true;
+    else { voiceSending = true; renderVoice(); body.audio = await blobToB64(clip.blob); body.secs = clip.secs; }
+    const r = await api('/api/voice', { method: 'POST', headers: { 'Content-Type': 'application/json', 'x-owner-pin': ownerPin }, body: JSON.stringify(body) });
+    gen++; dropRecording(); state.voice = r.voice;
+    toast(r.voice ? 'Voice message sent ✓' : 'Voice message deleted');
+    load();
+  } catch (err) { toast(err.message); }
+  finally { voiceSending = false; b.disabled = false; renderVoice(); }
+});
+
 // ---- phone alerts (late tasks, owner's rating, new note) ----
 // The server sends them, so they arrive even when the app is closed.
 const canNotify = 'Notification' in window && 'serviceWorker' in navigator && 'PushManager' in window;
@@ -651,7 +731,7 @@ async function setMode(m) {
     if (state) { $('dateInput').max = state.today; $('dateInput').min = state.oldest || ''; }
     loadDays();
   }
-  state = null; $('rating').hidden = true; $('list').innerHTML = '<div class="empty">Loading…</div>'; $('notes').innerHTML = '';
+  state = null; $('rating').hidden = true; dropRecording(); $('voice').hidden = true; $('list').innerHTML = '<div class="empty">Loading…</div>'; $('notes').innerHTML = '';
   renderOwner();
   await load();
 }

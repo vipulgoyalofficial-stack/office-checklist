@@ -114,6 +114,26 @@ test('rating is saved, shown and sent to staff phones only', async () => {
   assert.equal((await call('state', { method: 'GET' })).body.rating.value, 'average');
 });
 
+test('voice message: owner only, replaced, heard by staff, deleted with the day', async () => {
+  db.set(lib.OWNER_KEY, JSON.stringify(lib.hashPin('482913')));
+  await call('push', { body: { action: 'on', sub: sub('staff') } });
+  const webm = Buffer.concat([Buffer.from([0x1a, 0x45, 0xdf, 0xa3]), Buffer.alloc(300)]).toString('base64');
+  const mp4 = Buffer.concat([Buffer.from('0000ftypmp42'), Buffer.alloc(300)]).toString('base64');
+  assert.equal((await call('voice', { body: { audio: webm, secs: 5 } })).status, 401);
+  assert.equal((await call('voice', { body: { audio: Buffer.alloc(300).toString('base64') }, pin: '482913' })).status, 400);
+  assert.equal((await call('voice', { body: { audio: webm, secs: 5 }, pin: '482913' })).status, 200);
+  assert.ok(pushed.some((p) => /Voice message/.test(p[1].title)));
+  const first = (await call('state', { method: 'GET' })).body.voice;
+  assert.equal(first.secs, 5);
+  await call('voice', { body: { audio: mp4, secs: 9 }, pin: '482913' });
+  assert.deepEqual(deleted, [first.url]);
+  assert.match((await call('state', { method: 'GET' })).body.voice.url, /m4a$/);
+  const r = new Redis(), old = lib.addDays(lib.todayIST(), -9), url = 'https://x.public.blob.vercel-storage.com/voice/old.webm';
+  await r.sadd(lib.DAYS_KEY, old); await r.set(lib.key(old, 'voice'), JSON.stringify({ url }));
+  await cleanup(r, true);
+  assert.ok(deleted.includes(url) && !db.has(lib.key(old, 'voice')));
+});
+
 test('history: older than 7 days is hidden, and deleted only when switched on', async () => {
   const r = new Redis(), today = lib.todayIST();
   const u = (n) => `https://x.public.blob.vercel-storage.com/${n}.jpg`;

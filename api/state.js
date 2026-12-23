@@ -10,7 +10,7 @@ module.exports = handle(async (req, res) => {
   if (date < oldestKept(today)) return send(res, 400, { error: `History is kept for ${KEEP_DAYS} days only` });
   const r = getRedis();
 
-  const [snap, status, photos, log, notesRaw, ratingRaw, lateRaw, cleaned] = await r
+  const [snap, status, photos, log, notesRaw, ratingRaw, lateRaw, cleaned, voiceRaw] = await r
     .pipeline()
     .get(key(date, 'tasks'))
     .hgetall(key(date, 'status'))
@@ -20,6 +20,7 @@ module.exports = handle(async (req, res) => {
     .get(key(date, 'rating'))
     .hgetall(key(date, 'late'))
     .get(CLEANED_KEY)
+    .get(key(date, 'voice'))
     .exec();
 
   // Owner notes: today shows every open note plus those finished today;
@@ -52,6 +53,7 @@ module.exports = handle(async (req, res) => {
     status: parseHash(status),
     photos: parseHash(photos),
     notes,
+    voice: (() => { try { return voiceRaw ? JSON.parse(voiceRaw) : null; } catch { return null; } })(),
     rating: (() => { try { return ratingRaw ? JSON.parse(ratingRaw) : null; } catch { return null; } })(),
     log: (log || []).map((l) => { try { return JSON.parse(l); } catch { return null; } }).filter(Boolean),
   });
